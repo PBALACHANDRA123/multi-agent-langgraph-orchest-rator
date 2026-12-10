@@ -1,0 +1,16 @@
+{
+  "tasks": [
+    {
+      "kind": "sum",
+      "values": [
+        2,
+        4,
+        8
+      ]
+    },
+    {
+      "kind": "words",
+      "text": "route the work"
+    }
+  ]
+}
