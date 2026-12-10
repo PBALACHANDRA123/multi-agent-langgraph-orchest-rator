@@ -15,7 +15,10 @@ el("run").onclick=async()=>{
     const payload=JSON.parse(el("payload").value);
     let data;
     if(document.body.dataset.server){
-      const response=await fetch("./api/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+      const key = el("apikey")?.value?.trim();
+      const headers = {"Content-Type":"application/json"};
+      if (key) headers.Authorization = "Bearer " + key;
+      const response=await fetch("./api/run",{method:"POST",headers,body:JSON.stringify(payload)});
       data=await response.json().catch(()=>({error:"Invalid server response."}));
       if(!response.ok)throw new Error(data.error || "Request failed.");
     }else data=await local(payload);

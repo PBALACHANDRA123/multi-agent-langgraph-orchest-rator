@@ -63,7 +63,12 @@ See `.env.example`. Key vars:
 - `RATE_LIMIT` / `RATE_WINDOW_MS` (per-process in-memory limiter)
 - `MODEL_BASE_URL`, `MODEL_NAME`, `MODEL_API_KEY` or `FREELLMAPI_API_KEY` (OpenAI-compatible summary endpoint). Credentials must stay in env; never commit them.
 
-## LLM integration (verified)
+## Live deployment (verified)
+- Live demo (Cloudflare Workers + D1, workers.dev, HTTPS): https://relay-langgraph-orchestrator.pbalachandrap001.workers.dev
+- Verified live: `/health` returned `ok:true`, `runtime:worker`, `modelConfigured:false`, `authRequired:true`, `publicMode:true`; unauthenticated `/api/run` returned 401; authenticated sample run returned accepted results + receipt; receipt retrieval matched stored result; browser smoke (Playwright) passed against live URL.
+- LLM summaries are disabled on the public Worker (no legitimate remotely accessible free provider configured/verified for this runtime). Local OpenAI-compatible summary path was verified in development with env credentials (not printed).
+
+## LLM integration (verified local path)
 - Verified against a local OpenAI-compatible endpoint using env credentials (not printed): model listing succeeded, chat completion succeeded (`model=auto`), and this repo's server returned an accepted summary run (`/health` modelConfigured=true, `POST /api/run` summary task accepted with receipt). Summary text is sent only to the configured provider.
 
 ## Tests / checks (actual)
@@ -81,18 +86,19 @@ Run on 2026-12-10 in this environment (Node v24.24.0):
 - Dockerfile: Node 24 multi-stage, non-root, `/data` volume, healthcheck. **Not executed locally** (Docker unavailable in this environment).
 - CI (`.github/workflows/ci.yml`) runs checks, unit/integration tests, builds, npm audit, benchmark, Playwright install+E2E, Docker build and container smoke test (including receipt retrieval).
 
-## Cloudflare Worker / D1
+## Cloudflare Worker / D1 (deployed)
 - Worker source: `hosting/worker.mjs`; build: `npm run build:hosting` (PASS). D1 schema: `drizzle/0000_runs.sql`; binding config: `.openai/hosting.json`. Worker unit/build smoke: `worker.test.mjs` PASS.
-- `wrangler.toml` template included (replace `database_id`; set `API_KEY`/model secrets via `wrangler secret put`, never in file).
-- Not deployed or run against real Cloudflare/D1 credentials in this environment.
+- `wrangler.toml` configured for workers.dev (free-plan-compatible: Worker + D1 + rate-limit binding). `API_KEY` stored as Worker secret (not in repo). Do not commit secrets.
+- Deployed and smoke-verified: https://relay-langgraph-orchestrator.pbalachandrap001.workers.dev (health/auth/run/receipt/browser).
 
 ## Security notes / known limitations
 - No secrets committed; local key-value scan found no env secret in repo files. Use env vars only.
-- Rate limit is per-process in-memory (resets on restart; use proxy/shared limiter for multi-instance/public).
+- Recruiter-friendly demo access: the live deployment requires an API key (by design, to avoid public abuse/cost). Do not expose the key in client code/URLs/logs. Safe options: share the key privately with trusted reviewers, or deploy a separate no-secret public demo with strict edge rate limiting/WAF, no LLM, and low quotas (not enabled here to avoid abuse/cost risk).
+- Rate limiting: Cloudflare Worker is configured with a free Workers Rate Limiting binding (`RATE_LIMITER`, 30/60s) for distributed per-location limiting when available, with in-isolate fallback for local/dev. Binding config was validated by `wrangler deploy --dry-run` and deployed. A controlled live probe (4 requests, 2s apart, temp limit=2) returned `200,200,200,200` (no 429 observed) and a faster probe triggered Cloudflare edge 1010 bot protection; distributed 429 enforcement is **not proven** from this environment. Treat as best-effort; use Cloudflare/WAF rules or external state for strong enforcement.
 - `PUBLIC_MODE=true` refuses `/api/run` unless `API_KEY` is configured; enable API key + TLS + upstream limits for any public exposure.
-- Summary worker sends supplied text to configured model provider; factual correctness is not guaranteed.
+- Summary worker sends supplied text to configured model provider; factual correctness is not guaranteed. Public deployment keeps LLM summaries disabled (no verified remotely accessible free provider). Legitimate free remote LLM options investigated (not configured): Cloudflare Workers AI has a free allocation but requires Workers AI binding + account enablement and may incur charges beyond free limits; OpenRouter has free-tier models but requires account/API key/terms acceptance. Neither was enabled to avoid secrets/charges.
 - Browser E2E required approved system libs on this host; CI uses `playwright install --with-deps`.
-- Real Docker/Cloudflare runtime not executed here (CI configured).
+- Real Docker runtime not executed locally in this session (CI configured). Cloudflare Worker deployed/verified on workers.dev (see Live deployment).
 
 ## License
 MIT (`LICENSE`).

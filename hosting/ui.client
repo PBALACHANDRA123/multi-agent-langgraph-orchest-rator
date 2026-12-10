@@ -10,7 +10,9 @@ el('run').onclick=async()=>{
  el('run').disabled=true;el('output').replaceChildren();el('status').textContent='Running on server…';
  try{
   const body=el('payload').value;JSON.parse(body);
-  const response=await fetch('./api/run',{method:'POST',headers:{'Content-Type':'application/json'},body});
+  const key=el('apikey')?.value?.trim();
+  const headers={'Content-Type':'application/json'}; if(key) headers.Authorization='Bearer '+key;
+  const response=await fetch('./api/run',{method:'POST',headers,body});
   const data=await response.json().catch(()=>({error:'Invalid server response.'}));
   if(!response.ok)throw Error(data.error || 'Request failed.');
   for(const item of data.results){
