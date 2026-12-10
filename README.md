@@ -1,40 +1,58 @@
-# Multi-Agent Workflow Orchestrator
+# Relay · Multi-Agent LangGraph Orchestrator
 
-Trace planner, worker, and reviewer stages over a bounded queue.
+[Open the live workflow console](https://pbalachandra123.github.io/relay/)
 
-A deterministic state machine routes document and calculation tasks to specialized workers, validates results, and emits an execution trace. It runs locally without model calls or LangGraph. The repository name reflects the intended integration, which is outside this implementation.
-
-## Run locally
-
-Use Python 3.11 or later. The core demo uses only the Python standard library.
-
-```sh
-python app.py
-```
-
-Open http://127.0.0.1:8000 to edit the checked-in sample and run the analysis.
-
-```sh
-python -m unittest -v
-python benchmark.py
-docker build -t portfolio-app .
-docker run --rm -p 127.0.0.1:8000:8000 -v portfolio-data:/data portfolio-app
-```
-
-## Architecture
+Edit a queue, route each task through a compiled LangGraph StateGraph, and inspect the worker output and review decision. The hosted console executes in the browser. It sends no task data to a model. The Node server uses the same graph and can enable a model-backed summary worker.
 
 ```mermaid
-flowchart LR
-  Browser[Browser] --> API[HTTP JSON API]
-  API --> Engine[Analysis engine]
-  API --> Store[SQLite run history]
-  Tests[Tests and benchmark] --> Engine
+flowchart TD
+  Start --> Planner
+  Planner --> Arithmetic
+  Planner --> Words
+  Planner --> Evidence
+  Planner --> Summary
+  Arithmetic --> Reviewer
+  Words --> Reviewer
+  Evidence --> Reviewer
+  Summary --> Reviewer
+  Reviewer -->|next task| Planner
+  Reviewer -->|queue complete| End
 ```
 
-`POST /api/run` accepts up to 64 KiB of JSON. The example input and expected output are in `public/sample.json` and `expected.json`. SQLite retains the last 100 successful results. The demo uses one shared on-disk store, so use synthetic data. It binds to loopback by default and needs a managed ingress with authentication and request limits for private data or an exposed deployment.
+| Worker | Input | Review |
+|---|---|---|
+| sum | Bounded integer array | Recomputes using integer arithmetic |
+| words | Text | Checks whitespace-delimited token count |
+| evidence | Query and newline-delimited source | Checks returned quotations against numbered nonempty source lines. Zero matches require review. Ranking uses distinct shared terms. |
+| summary | Text, configured server only | Checks output presence and length. Factual accuracy needs human review. |
 
-Benchmarks use 100 warm-up calls and 1,000 timed calls against the sample. They exclude HTTP and SQLite overhead. The workflow builds and smoke-tests the image when GitHub Actions executes the workflow.
+## Run
 
-## Browser demo
+Use Node 24. From this directory run:
 
-[Run the sample engine](https://pbalachandra123.github.io/demos.html?project=multi-agent-langgraph-orchest-rator). The browser runs the Python engine via WebAssembly. Run locally or use the container for the HTTP API and persistent run history. Successful main-branch CI runs export the smoke-tested image as a GitHub Actions artifact for seven days.
+```sh
+npm ci
+npm test
+npm run build
+npm start
+```
+
+Open http://127.0.0.1:8000. POST JSON to /api/run using the checked-in fixture:
+
+```sh
+curl -sS -H 'Content-Type: application/json' --data-binary @public/sample.json http://127.0.0.1:8000/api/run
+node bench.mjs
+```
+
+The API retains the latest 100 completed runs in SQLite. APP_DB selects the database file. Requests are capped at 64 KiB and 100 tasks. Keep the API on loopback or authenticate upstream before sharing it. The static demo keeps results only in the current page.
+
+For an OpenAI-compatible local model, set MODEL_BASE_URL (default http://127.0.0.1:11434/v1), MODEL_NAME and optionally MODEL_API_KEY before starting the server. Submit {"tasks":[{"kind":"summary","text":"The build passed. The release is queued for Friday."}]}. This sends the supplied text to the configured provider. Credentials stay on the server.
+
+## Deployment
+
+```sh
+docker build -t relay .
+docker run --rm -p 127.0.0.1:8000:8000 -v relay-data:/data relay
+```
+
+The public GitHub Pages deployment serves the contents of dist/ under relay/ in the portfolio repository. Rebuild with npm ci and npm run build, then copy the three generated files into that directory to publish an update. CI tests the graph, builds the browser bundle and smoke-tests the container. The benchmark measures the sample graph in process, excluding HTTP, SQLite and model latency.

@@ -1,9 +1,14 @@
-FROM python:3.12-slim
+FROM node:24-bookworm-slim AS build
 WORKDIR /app
-RUN mkdir /data && chown 65532:65532 /data
-COPY app.py engine.py ./
-COPY public ./public
-USER 65532:65532
-ENV HOST=0.0.0.0 APP_DB=/data/runs.sqlite3 PORT=8000 PYTHONDONTWRITEBYTECODE=1
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm test && npm run build && npm prune --omit=dev
+FROM node:24-bookworm-slim
+WORKDIR /app
+COPY --from=build /app ./
+RUN mkdir /data && chown node:node /data
+ENV HOST=0.0.0.0 PORT=8000 APP_DB=/data/runs.sqlite3
+USER node
 EXPOSE 8000
-CMD ["python", "app.py"]
+CMD ["node","server.mjs"]

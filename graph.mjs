@@ -1,0 +1,73 @@
+import { Annotation, StateGraph, START, END } from "@langchain/langgraph/web";
+
+const list = () => Annotation({reducer: (a, b) => a.concat(b), default: () => []});
+const State = Annotation.Root({
+  tasks: Annotation(), index: Annotation(), value: Annotation(), results: list(), trace: list()
+});
+const step = (state, stage) => [{task: state.index + 1, stage}];
+const current = state => state.tasks[state.index];
+const words = text => text.match(/\S+/gu) ?? [];
+const lines = text => text.split(/\r?\n/u).map(line => line.trim()).filter(Boolean);
+const terms = text => new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+
+function validate(tasks) {
+  if (!Array.isArray(tasks) || tasks.length < 1 || tasks.length > 100)
+    throw new Error("Provide 1–100 tasks.");
+  for (const task of tasks) {
+    if (task?.kind === "sum") {
+      if (!Array.isArray(task.values) || task.values.length > 1000 ||
+          !task.values.every(n => Number.isInteger(n) && Math.abs(n) <= 1e6))
+        throw new Error("Sum accepts up to 1000 integers from -1000000 to 1000000.");
+    } else if (["words", "evidence", "summary"].includes(task?.kind)) {
+      if (typeof task.text !== "string" || task.text.length > 10000)
+        throw new Error("Text must be a string of up to 10000 characters.");
+      if (task.kind === "summary" && !task.text.trim()) throw new Error("Summary needs source text.");
+      if (task.kind === "evidence" && (typeof task.query !== "string" || task.query.length > 240 || !terms(task.query).size))
+        throw new Error("Evidence needs a search phrase of up to 240 characters.");
+    } else throw new Error("Unknown task kind.");
+  }
+}
+
+function retrieve(task) {
+  const query = terms(task.query);
+  return lines(task.text).map((quote, i) => ({
+    line: i + 1, quote, score: [...terms(quote)].filter(word => query.has(word)).length
+  })).filter(hit => hit.score).sort((a,b) => b.score-a.score || a.line-b.line).slice(0,3);
+}
+
+function review(task, value) {
+  if (task.kind === "sum") return BigInt(value) === task.values.reduce((sum,n) => sum + BigInt(n), 0n);
+  if (task.kind === "words") return value === (task.text.trim() ? task.text.trim().split(/\s+/u).length : 0);
+  if (task.kind === "summary") return typeof value === "string" && value.length > 0 && value.length <= 1500;
+  const source = lines(task.text);
+  return value.length > 0 && value.every(hit => source[hit.line - 1] === hit.quote);
+}
+
+export function createRunner(summarize) {
+  const workers = {
+    sum: task => task.values.reduce((sum,n) => sum+n, 0),
+    words: task => words(task.text).length,
+    evidence: retrieve,
+    summary: task => {
+      if (!summarize) throw new Error("Summary requires the model-enabled server.");
+      return summarize(task.text);
+    }
+  };
+  const graph = new StateGraph(State).addNode("plan", s => ({trace: step(s,"plan")}));
+  for (const [name,work] of Object.entries(workers)) {
+    graph.addNode(name, async s => ({value: await work(current(s)), trace: step(s,name)}));
+    graph.addEdge(name,"review");
+  }
+  graph.addNode("review", s => ({
+    results: [{task: s.index+1, result: s.value, accepted: review(current(s),s.value)}],
+    trace: step(s,"review"), index: s.index+1
+  })).addEdge(START,"plan")
+    .addConditionalEdges("plan", s => current(s).kind, Object.keys(workers))
+    .addConditionalEdges("review", s => s.index < s.tasks.length ? "plan" : END, ["plan",END]);
+  const compiled = graph.compile();
+  return async payload => {
+    validate(payload?.tasks);
+    const {results,trace} = await compiled.invoke({tasks: payload.tasks,index:0}, {recursionLimit: 305});
+    return {results,trace};
+  };
+}
