@@ -1,0 +1,15 @@
+name = "relay-langgraph-orchestrator"
+main = "dist/server/index.js"
+compatibility_date = "2026-12-10"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "relay-db"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "drizzle"
+
+[vars]
+PUBLIC_MODE = "false"
+# MODEL_BASE_URL = "https://..."
+# MODEL_NAME = "..."
+# REQUIRE_AUTH_FOR_SUMMARY = "true"
