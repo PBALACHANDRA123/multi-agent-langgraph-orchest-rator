@@ -1,0 +1,25 @@
+const el=id=>document.getElementById(id);
+const presets=[
+ [{kind:'evidence',query:'deployment',text:'Build passed.\nDeployment is scheduled for Friday.'},{kind:'sum',values:[12,7,4]}],
+ [{kind:'evidence',query:'budget',text:'The release is ready.'}],
+ [{kind:'sum',values:[18,24,-5]},{kind:'words',text:'Review the release notes'}]
+];
+function reset(){el('payload').value=JSON.stringify({tasks:presets[el('preset').selectedIndex]},null,2);}
+el('preset').onchange=reset;reset();
+el('run').onclick=async()=>{
+ el('run').disabled=true;el('output').replaceChildren();el('status').textContent='Running on server…';
+ try{
+  const body=el('payload').value;JSON.parse(body);
+  const response=await fetch('./api/run',{method:'POST',headers:{'Content-Type':'application/json'},body});
+  const data=await response.json();if(!response.ok)throw Error(data.error);
+  for(const item of data.results){
+   const article=document.createElement('article'),title=document.createElement('strong'),route=document.createElement('div'),value=document.createElement('pre');
+   title.textContent='Task '+item.task+' · '+(item.accepted?'Accepted':'Needs review');
+   route.textContent=data.trace.filter(s=>s.task===item.task).map(s=>s.stage).join(' → ');
+   value.textContent=Array.isArray(item.result)?item.result.map(h=>'Line '+h.line+' · '+h.quote).join('\n')||'No matching evidence.':String(item.result);
+   article.append(title,route,value);el('output').append(article);
+  }
+  const link=document.createElement('a');link.href=data.receipt;link.textContent='Open saved run (JSON)';link.style.color='inherit';el('output').append(link);
+  el('status').textContent=data.results.filter(r=>r.accepted).length+' of '+data.results.length+' tasks accepted · saved on server';
+ }catch(e){el('status').textContent=e.message;}finally{el('run').disabled=false;}
+};

@@ -1,8 +1,8 @@
 # Relay · Multi-Agent LangGraph Orchestrator
 
-[Open the live workflow console](https://pbalachandra123.github.io/relay/)
+[Run on the public LangGraph server](https://balu-relay-langgraph.zestyburr128.chatgpt.site/) · [Open the browser-only workflow console](https://pbalachandra123.github.io/relay/)
 
-Edit a queue, route each task through a compiled LangGraph StateGraph, and inspect the worker output and review decision. The hosted console executes in the browser. It sends no task data to a model. The Node server uses the same graph and can enable a model-backed summary worker.
+Edit a queue, route each task through a compiled LangGraph StateGraph, and inspect the worker output and review decision. The browser-only console executes in the browser. It sends no task data to a model. The Node server uses the same graph and can enable a model-backed summary worker.
 
 ```mermaid
 flowchart TD
@@ -56,3 +56,9 @@ docker run --rm -p 127.0.0.1:8000:8000 -v relay-data:/data relay
 ```
 
 The public GitHub Pages deployment serves the contents of dist/ under relay/ in the portfolio repository. Rebuild with npm ci and npm run build, then copy the three generated files into that directory to publish an update. CI tests the graph, builds the browser bundle and smoke-tests the container. The benchmark measures the sample graph in process, excluding HTTP, SQLite and model latency.
+
+## Public API
+
+The hosted Worker runs the same LangGraph graph server-side. POST JSON to `/api/run`. Its response includes a receipt URL that retrieves the saved result from D1 (SQLite). Anyone with that receipt can view the result until it ages out of the most recent 100 runs. Use sample data for demos. Check `/health` for model configuration. Hosted summary calls require sign-in and a configured model provider.
+
+Build the hosted entry point with `npm ci && node hosting/build.mjs`. The D1 schema is in `drizzle/`.
