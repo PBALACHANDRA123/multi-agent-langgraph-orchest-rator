@@ -47,6 +47,12 @@ test("health and static/sample routes", async () => {
     assert.equal(sampleRes.status, 200);
     assert.deepEqual(await sampleRes.json(), sample);
 
+    const presets = await fetch(s.base + "/api/demo/presets");
+    assert.equal(presets.status, 200);
+    const pj = await presets.json();
+    assert.ok(Array.isArray(pj.presets));
+    assert.ok(pj.presets.find(p=>p.id==="operations-handoff"));
+
     const bad = await fetch(s.base + "/nope");
     assert.equal(bad.status, 404);
   } finally { await s.close(); }
@@ -123,6 +129,37 @@ test("API key auth protects /api/run when configured", async () => {
     assert.equal(badAuth.status, 401);
     const ok = await fetch(s.base + "/api/run", {method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer secret"}, body:JSON.stringify(sample)});
     assert.equal(ok.status, 200);
+  } finally { await s.close(); }
+});
+
+test("public demo endpoint runs isolated presets without auth and enforces quota", async () => {
+  const s = await startServer({PUBLIC_MODE:"true", DEMO_RATE_LIMIT:"2", DEMO_RATE_WINDOW_MS:"60000"});
+  try {
+    const noAuth = await fetch(s.base + "/api/run", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(sample)});
+    assert.equal(noAuth.status, 503);
+
+    const demo = await fetch(s.base + "/api/demo/run", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({preset:"operations-handoff"})});
+    assert.equal(demo.status, 200);
+    const d = await demo.json();
+    assert.equal(d.demo, true);
+    assert.equal(d.preset, "operations-handoff");
+    assert.equal(d.results.length, 2);
+    assert.equal(Object.prototype.hasOwnProperty.call(d,'receipt'), false);
+
+    const badPreset = await fetch(s.base + "/api/demo/run", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({preset:"../../secret"})});
+    assert.equal(badPreset.status, 400);
+
+    // quota: limit 2 total for this server (demo + badPreset consumed quota)
+    const limited = await fetch(s.base + "/api/demo/run", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({preset:"calculation-batch"})});
+    assert.equal(limited.status, 429);
+  } finally { await s.close(); }
+});
+
+test("public demo rejects oversized payload", async () => {
+  const s = await startServer({PUBLIC_MODE:"true", DEMO_RATE_LIMIT:"10", DEMO_RATE_WINDOW_MS:"60000"});
+  try {
+    const oversized = await fetch(s.base + "/api/demo/run", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({preset:"operations-handoff", pad:"x".repeat(500)})});
+    assert.equal(oversized.status, 413);
   } finally { await s.close(); }
 });
 

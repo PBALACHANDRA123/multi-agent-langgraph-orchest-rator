@@ -1,30 +1,51 @@
 # Relay · Multi-Agent LangGraph Orchestrator
 
-[Run on the public LangGraph server](https://balu-relay-langgraph.zestyburr128.chatgpt.site/) · [Open the browser-only workflow console](https://pbalachandra123.github.io/relay/)
+[Live demo (Cloudflare Worker, no key needed for sample demo)](https://relay-langgraph-orchestrator.pbalachandrap001.workers.dev/) · [Browser-only workflow console (GitHub Pages)](https://pbalachandra123.github.io/relay/)
 
-Routes a task queue through a compiled LangGraph `StateGraph` and returns worker outputs plus review decisions. Browser-only mode runs locally in the page (no model). The Node server and hosted Worker run the same graph server-side; summary tasks can use an OpenAI-compatible model when configured.
+Routes a task queue through a compiled LangGraph `StateGraph` and returns worker outputs plus review decisions. The public page includes a **no-key demo mode** (isolated preset workflows only). Private `/api/run` remains API-key protected.
 
+## What is verified (code-level)
+- **LangGraph used:** `graph.mjs` imports `StateGraph`/`Annotation`/`START`/`END` from `@langchain/langgraph/web` and compiles a real graph (`plan` -> specialist node -> `review` -> loop/end).
+- **Multi-agent scope (accurate):** planner/worker/reviewer roles are explicit graph nodes with deterministic routing/state. Not autonomous agent-to-agent chat/delegation.
+
+## Architecture (actual)
 ```mermaid
-flowchart TD
-  Start --> Planner
-  Planner --> Arithmetic
-  Planner --> Words
-  Planner --> Evidence
-  Planner --> Summary
-  Arithmetic --> Reviewer
-  Words --> Reviewer
-  Evidence --> Reviewer
-  Summary --> Reviewer
-  Reviewer -->|next task| Planner
-  Reviewer -->|queue complete| End
+flowchart LR
+  U[Browser UI] -->|POST /api/demo/run<br/>no key, preset-only| D[Public demo endpoint]
+  U -->|POST /api/run<br/>Bearer API key| A[Private API]
+  D --> G[LangGraph StateGraph]
+  A --> G
+  G --> P[plan]
+  P --> S[sum worker]
+  P --> W[words worker]
+  P --> E[evidence worker]
+  P --> M[summary worker<br/>only when model configured]
+  S --> R[review]
+  W --> R
+  E --> R
+  M --> R
+  R -->|more tasks| P
+  R -->|done| O[JSON result + trace]
+  A --> DB[(SQLite/D1 receipts)]
 ```
 
-| Worker | Input | Review |
+## Public demo (no private key)
+- UI: select **Public demo (no key, sample presets)** and click Run workflow.
+- API: `POST /api/demo/run` with `{"preset":"operations-handoff"|"evidence-missing"|"calculation-batch"}`.
+- Demo is isolated: preset-only inputs, no arbitrary payload execution, no DB receipt storage, no private data, strict body/rate quotas.
+- Private API remains protected: `POST /api/run` requires `Authorization: Bearer <API_KEY>` when configured/public mode.
+
+```sh
+curl -sS https://relay-langgraph-orchestrator.pbalachandrap001.workers.dev/api/demo/presets
+curl -sS -X POST https://relay-langgraph-orchestrator.pbalachandrap001.workers.dev/api/demo/run \
+  -H 'content-type: application/json' \
+  -d '{"preset":"operations-handoff"}'
+```
+
+## Screenshots (captured by Playwright)
+| Public demo | Demo result | Private mode (auth) |
 |---|---|---|
-| sum | Bounded integer array | Recomputes using integer arithmetic |
-| words | Text | Checks whitespace-delimited token count |
-| evidence | Query + newline-delimited source | Checks returned quotations against numbered nonempty source lines; zero matches require review |
-| summary | Text (model-enabled runtime) | Checks output presence/length; factual accuracy still needs human review |
+| ![Demo home](docs/demo-home.png) | ![Demo run](docs/demo-run.png) | ![Private run](docs/private-run.png) |
 
 ## Requirements
 - Node.js **24+** (Node server uses `node:sqlite`). Verified locally with Node v24.24.0 on Linux ARM64.
@@ -94,9 +115,9 @@ Run on 2026-12-10 in this environment (Node v24.24.0):
 ## Security notes / known limitations
 - No secrets committed; local key-value scan found no env secret in repo files. Use env vars only.
 - Recruiter-friendly demo access: the live deployment requires an API key (by design, to avoid public abuse/cost). Do not expose the key in client code/URLs/logs. Safe options: share the key privately with trusted reviewers, or deploy a separate no-secret public demo with strict edge rate limiting/WAF, no LLM, and low quotas (not enabled here to avoid abuse/cost risk).
-- Rate limiting: Cloudflare Worker is configured with a free Workers Rate Limiting binding (`RATE_LIMITER`, 30/60s) for distributed per-location limiting when available, with in-isolate fallback for local/dev. Binding config was validated by `wrangler deploy --dry-run` and deployed. A controlled live probe (4 requests, 2s apart, temp limit=2) returned `200,200,200,200` (no 429 observed) and a faster probe triggered Cloudflare edge 1010 bot protection; distributed 429 enforcement is **not proven** from this environment. Treat as best-effort; use Cloudflare/WAF rules or external state for strong enforcement.
+- Rate limiting: Worker uses Cloudflare Rate Limiting binding (`RATE_LIMITER`) when available plus a D1-backed counter (`rate_limits` table, per scope/IP/window) as distributed fallback, and in-isolate fallback for local/dev. `/api/run` and `/api/demo/run` have separate quotas. Controlled live verification (spaced 2s): temporary `DEMO_RATE_LIMIT=2` deploy returned `200,200,429,429` on `POST /api/demo/run` (actual HTTP 429). Limit restored to 10.
 - `PUBLIC_MODE=true` refuses `/api/run` unless `API_KEY` is configured; enable API key + TLS + upstream limits for any public exposure.
-- Summary worker sends supplied text to configured model provider; factual correctness is not guaranteed. Public deployment keeps LLM summaries disabled (no verified remotely accessible free provider). Legitimate free remote LLM options investigated (not configured): Cloudflare Workers AI has a free allocation but requires Workers AI binding + account enablement and may incur charges beyond free limits; OpenRouter has free-tier models but requires account/API key/terms acceptance. Neither was enabled to avoid secrets/charges.
+- Summary worker sends supplied text to configured model provider; factual correctness is not guaranteed. Public deployment keeps LLM summaries disabled. Legitimate free-tier LLM options investigated (not enabled): Cloudflare Workers AI (free allocation exists, but binding/account enablement and possible post-allocation charges mean zero-cost cannot be confirmed from this environment) and OpenRouter free models (require account/API key/terms; not zero-cost/secret-free to enable here). Enabled only if zero-cost confirmed: **not enabled**.
 - Browser E2E required approved system libs on this host; CI uses `playwright install --with-deps`.
 - Real Docker runtime not executed locally in this session (CI configured). Cloudflare Worker deployed/verified on workers.dev (see Live deployment).
 

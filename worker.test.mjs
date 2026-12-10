@@ -19,16 +19,28 @@ test("hosted worker build is importable and serves core routes", async () => {
   const worker = mod.default;
 
   const rows = [];
+  const rateRows = new Map();
+  function stmtFor(sql,args=[]){
+    return {
+      async first(){
+        if(sql.includes('SELECT result FROM runs WHERE receipt=?')){ const row=rows.find(r=>r.receipt===args[0]); return row?{result:row.result}:null;}
+        if(sql.includes('SELECT window_start,count FROM rate_limits')){
+          const k=args[0]+':'+args[1]; const row=rateRows.get(k); return row?{window_start:row.window_start,count:row.count}:null;
+        }
+        return null;
+      },
+      async run(){
+        if(sql.includes('INSERT INTO runs')) rows.push({receipt:args[0], result:args[1]});
+        if(sql.includes('INSERT INTO rate_limits')){
+          rateRows.set(args[0]+':'+args[1], {window_start:args[2], count:args[3]});
+        }
+        return {success:true};
+      }
+    };
+  }
   const env = {
     DB: {
-      prepare(sql){
-        return {bind(...args){
-          return {
-            async first(){ if(sql.includes('SELECT result FROM runs WHERE receipt=?')){ const row=rows.find(r=>r.receipt===args[0]); return row?{result:row.result}:null;} return null; },
-            async run(){ if(sql.includes('INSERT INTO runs')) rows.push({receipt:args[0], result:args[1]}); return {success:true}; }
-          };
-        }};
-      },
+      prepare(sql){ return { bind(...args){ return stmtFor(sql,args); }, ...stmtFor(sql,[]) }; },
       async batch(stmts){ for(const s of stmts) await s.run?.(); }
     },
     MODEL_NAME:"",
@@ -45,6 +57,20 @@ test("hosted worker build is importable and serves core routes", async () => {
   assert.equal(saved.status, 200);
   const bad = await worker.fetch(new Request("http://localhost/api/run", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({tasks:[]})}), env);
   assert.equal(bad.status, 400);
+
+  // Public demo path (no auth)
+  const demo = await worker.fetch(new Request("http://localhost/api/demo/run", {method:"POST", headers:{"Content-Type":"application/json","cf-connecting-ip":"7.7.7.7"}, body:JSON.stringify({preset:"operations-handoff"})}), {...env, PUBLIC_MODE:"true", DEMO_RATE_LIMIT:"2", DEMO_RATE_WINDOW_MS:"60000"});
+  assert.equal(demo.status, 200);
+  const demoBody = await demo.json();
+  assert.equal(demoBody.demo, true);
+  assert.equal(demoBody.results.length, 2);
+  assert.equal('receipt' in demoBody, false);
+  const badDemo = await worker.fetch(new Request("http://localhost/api/demo/run", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({preset:"nope"})}), env);
+  assert.equal(badDemo.status, 400);
+  const demo2 = await worker.fetch(new Request("http://localhost/api/demo/run", {method:"POST", headers:{"Content-Type":"application/json","cf-connecting-ip":"7.7.7.7"}, body:JSON.stringify({preset:"calculation-batch"})}), {...env, PUBLIC_MODE:"true", DEMO_RATE_LIMIT:"2", DEMO_RATE_WINDOW_MS:"60000"});
+  assert.equal(demo2.status, 200);
+  const demoLimited = await worker.fetch(new Request("http://localhost/api/demo/run", {method:"POST", headers:{"Content-Type":"application/json","cf-connecting-ip":"7.7.7.7"}, body:JSON.stringify({preset:"calculation-batch"})}), {...env, PUBLIC_MODE:"true", DEMO_RATE_LIMIT:"2", DEMO_RATE_WINDOW_MS:"60000"});
+  assert.equal(demoLimited.status, 429);
   const authEnv = {...env, API_KEY:"secret", RATE_LIMIT:"1", RATE_WINDOW_MS:"60000"};
   const ok = await worker.fetch(new Request("http://localhost/api/run", {method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer secret","cf-connecting-ip":"1.2.3.4"}, body:JSON.stringify({tasks:[{kind:"sum",values:[1]}]})}), authEnv);
   assert.equal(ok.status, 200);
