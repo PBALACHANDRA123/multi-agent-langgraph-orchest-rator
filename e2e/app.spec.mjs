@@ -4,6 +4,8 @@ test('home page loads and runs sample workflow', async ({page}) => {
   await page.goto('/');
   await expect(page.getByRole('heading', {name: 'Workflow console'})).toBeVisible();
   await expect(page.getByText('Ready to run.')).toBeVisible();
+  const apiKey = process.env.E2E_API_KEY;
+  if (apiKey) await page.locator('#apikey').fill(apiKey);
   await page.getByRole('button', {name: 'Run workflow'}).click();
   await expect(page.getByText(/tasks accepted/)).toBeVisible();
   await expect(page.locator('article').first()).toContainText('Task 1');
@@ -24,6 +26,8 @@ test('mobile layout renders controls without horizontal overflow', async ({page}
 test('invalid JSON shows error', async ({page}) => {
   await page.goto('/');
   await page.locator('#payload').fill('{bad');
+  const apiKey = process.env.E2E_API_KEY;
+  if (apiKey) await page.locator('#apikey').fill(apiKey);
   await page.getByRole('button', {name: 'Run workflow'}).click();
   await expect(page.locator('#status')).not.toHaveText('Ready to run.');
   await expect(page.locator('#status')).toContainText(/JSON|Expected|Unexpected|error/i);

@@ -15,7 +15,7 @@ test("hosted worker build is importable and serves core routes", async () => {
   const dir = mkdtempSync(join(tmpdir(), "relay-worker-"));
   const outfile = join(dir, "worker.mjs");
   await build({entryPoints:["hosting/worker.mjs"],bundle:true,format:"esm",platform:"browser",outfile,loader:{".html":"text",".css":"text",".client":"text"}});
-  const mod = await import(pathToFileURL(outfile).href);
+  const mod = await import(pathToFileURL(outfile).href + '?t=' + Date.now());
   const worker = mod.default;
 
   const rows = [];
@@ -45,9 +45,18 @@ test("hosted worker build is importable and serves core routes", async () => {
   assert.equal(saved.status, 200);
   const bad = await worker.fetch(new Request("http://localhost/api/run", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({tasks:[]})}), env);
   assert.equal(bad.status, 400);
-  const authEnv = {...env, API_KEY:"secret"};
-  const unauth = await worker.fetch(new Request("http://localhost/api/run", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({tasks:[{kind:"sum",values:[1]}]})}), authEnv);
+  const authEnv = {...env, API_KEY:"secret", RATE_LIMIT:"1", RATE_WINDOW_MS:"60000"};
+  const ok = await worker.fetch(new Request("http://localhost/api/run", {method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer secret","cf-connecting-ip":"1.2.3.4"}, body:JSON.stringify({tasks:[{kind:"sum",values:[1]}]})}), authEnv);
+  assert.equal(ok.status, 200);
+  const limited = await worker.fetch(new Request("http://localhost/api/run", {method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer secret","cf-connecting-ip":"1.2.3.4"}, body:JSON.stringify({tasks:[{kind:"sum",values:[1]}]})}), authEnv);
+  assert.equal(limited.status, 429);
+  const unauth = await worker.fetch(new Request("http://localhost/api/run", {method:"POST", headers:{"Content-Type":"application/json","cf-connecting-ip":"2.2.2.2"}, body:JSON.stringify({tasks:[{kind:"sum",values:[1]}]})}), {...env, API_KEY:"secret", RATE_LIMIT:"60"});
   assert.equal(unauth.status, 401);
+
+  // Cloudflare Rate Limiting binding path
+  const rlEnv = {...env, API_KEY:"secret", RATE_LIMITER:{async limit(){ return {success:false}; }}};
+  const limitedByBinding = await worker.fetch(new Request("http://localhost/api/run", {method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer secret","cf-connecting-ip":"9.9.9.9"}, body:JSON.stringify({tasks:[{kind:"sum",values:[1]}]})}), rlEnv);
+  assert.equal(limitedByBinding.status, 429);
 
   rmSync(dir, {recursive:true, force:true});
 });

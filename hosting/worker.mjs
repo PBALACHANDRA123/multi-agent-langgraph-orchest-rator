@@ -6,6 +6,14 @@ import sample from '../public/sample.json';
 const assets=new Map([['/',[html,'text/html']],['/app.js',[js,'text/javascript']],['/style.css',[css,'text/css']]]);
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'; base-uri 'none'"};
 const json=(value,status=200)=>Response.json(value,{status,headers});
+const hits=new Map();
+function rateLimit(ip, limit, windowMs){
+ const now=Date.now();
+ const entry=hits.get(ip);
+ if(!entry || now>entry.reset){ hits.set(ip,{count:1,reset:now+windowMs}); return false; }
+ entry.count+=1;
+ return entry.count>limit;
+}
 
 function statusFor(error){
  if(error instanceof ValidationError || error?.name==='ValidationError') return 400;
@@ -58,6 +66,15 @@ export default {async fetch(request,env){
   }
  }
  if(request.method!=='POST'||pathname!=='/api/run')return json({error:'Unknown route.'},pathname==='/api/run'?405:404);
+ const ip=request.headers.get('cf-connecting-ip')||'unknown';
+ const limit=Number(env.RATE_LIMIT||60); const windowMs=Number(env.RATE_WINDOW_MS||60000);
+ let limited=false;
+ if(env.RATE_LIMITER && typeof env.RATE_LIMITER.limit==='function'){
+  try { const r = await env.RATE_LIMITER.limit({key: ip}); limited = !r.success; } catch { limited = false; }
+ } else {
+  limited = Number.isFinite(limit)&&limit>0 && rateLimit(ip,limit,Number.isFinite(windowMs)&&windowMs>0?windowMs:60000);
+ }
+ if(limited) return json({error:'Rate limit exceeded. Try again later.'},429);
  if(request.headers.get('Content-Type')?.split(';')[0]!=='application/json')return json({error:'Use application/json.'},415);
  const auth = authError(request, env);
  if(auth) return json({error:auth.error}, auth.status);

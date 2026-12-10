@@ -1,15 +1,27 @@
 name = "relay-langgraph-orchestrator"
 main = "dist/server/index.js"
 compatibility_date = "2026-12-10"
+workers_dev = true
+preview_urls = false
 
 [[d1_databases]]
 binding = "DB"
 database_name = "relay-db"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "d4f8b8d1-f8f1-466b-a4bd-7eb1932d58fc"
 migrations_dir = "drizzle"
 
 [vars]
-PUBLIC_MODE = "false"
+PUBLIC_MODE = "true"
+RATE_LIMIT = "30"
+RATE_WINDOW_MS = "60000"
 # MODEL_BASE_URL = "https://..."
 # MODEL_NAME = "..."
 # REQUIRE_AUTH_FOR_SUMMARY = "true"
+
+# Distributed rate limiter (Cloudflare Workers Rate Limiting binding).
+# Used when available; in-isolate fallback remains for local/dev.
+# NOTE: binding schema/availability should be validated before production use.
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 30, period = 60 }
