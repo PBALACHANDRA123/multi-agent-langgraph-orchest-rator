@@ -14,9 +14,13 @@ migrations_dir = "drizzle"
 PUBLIC_MODE = "true"
 RATE_LIMIT = "30"
 RATE_WINDOW_MS = "60000"
+DEMO_RATE_LIMIT = "10"
+DEMO_RATE_WINDOW_MS = "60000"
 # MODEL_BASE_URL = "https://..."
 # MODEL_NAME = "..."
 # REQUIRE_AUTH_FOR_SUMMARY = "true"
+# MODEL_MAX_OUTPUT_TOKENS = "120"
+# MODEL_MAX_INPUT_CHARS = "2000"
 
 # Distributed rate limiter (Cloudflare Workers Rate Limiting binding).
 # Used when available; in-isolate fallback remains for local/dev.

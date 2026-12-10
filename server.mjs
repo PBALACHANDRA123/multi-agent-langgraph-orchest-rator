@@ -2,17 +2,21 @@ import http from "node:http";
 import {readFileSync} from "node:fs";
 import {DatabaseSync} from "node:sqlite";
 import {randomUUID} from "node:crypto";
-import {createRunner, ValidationError} from "./graph.mjs";
+import {createRunner, ValidationError, getDemoPayload, DEMO_PRESETS} from "./graph.mjs";
 
 const PORT = Number(process.env.PORT || 8000);
 const HOST = process.env.HOST || "127.0.0.1";
 const DB_PATH = process.env.APP_DB || "runs.sqlite3";
 const RATE_LIMIT = Number(process.env.RATE_LIMIT || 60);
 const RATE_WINDOW_MS = Number(process.env.RATE_WINDOW_MS || 60000);
+const DEMO_RATE_LIMIT = Number(process.env.DEMO_RATE_LIMIT || 10);
+const DEMO_RATE_WINDOW_MS = Number(process.env.DEMO_RATE_WINDOW_MS || 60000);
 const MAX_BODY = 65536;
+const DEMO_MAX_BODY = 256;
 const MAX_RUNS = 100;
 const API_KEY = process.env.API_KEY || "";
 const assets = new Map([["/",["index.html","text/html"]],["/style.css",["style.css","text/css"]],["/app.js",["app.js","text/javascript"]]]);
+const DEMO_IDS = new Set(Object.keys(DEMO_PRESETS));
 const db = new DatabaseSync(DB_PATH);
 db.exec("CREATE TABLE IF NOT EXISTS runs(id INTEGER PRIMARY KEY AUTOINCREMENT, receipt TEXT NOT NULL UNIQUE, result TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')))");
 const hasReceipt = db.prepare("SELECT 1 FROM pragma_table_info('runs') WHERE name='receipt'").get();
@@ -75,23 +79,24 @@ async function summarize(text){
 
 const run = createRunner(process.env.MODEL_NAME ? summarize : undefined);
 const hits = new Map();
+const demoHits = new Map();
 
-function rateLimit(ip) {
+function rateLimit(map, ip, limit, windowMs) {
   const now = Date.now();
-  const entry = hits.get(ip);
+  const entry = map.get(ip);
   if (!entry || now > entry.reset) {
-    hits.set(ip, {count: 1, reset: now + RATE_WINDOW_MS});
+    map.set(ip, {count: 1, reset: now + windowMs});
     return false;
   }
   entry.count += 1;
-  return entry.count > RATE_LIMIT;
+  return entry.count > limit;
 }
 
-function pruneHits() {
+function pruneHits(map) {
   const now = Date.now();
-  for (const [ip, entry] of hits) if (now > entry.reset) hits.delete(ip);
+  for (const [ip, entry] of map) if (now > entry.reset) map.delete(ip);
 }
-setInterval(pruneHits, RATE_WINDOW_MS).unref();
+setInterval(() => { pruneHits(hits); pruneHits(demoHits); }, RATE_WINDOW_MS).unref();
 
 function statusFor(error) {
   if (error instanceof ValidationError || error?.name === "ValidationError") return 400;
@@ -122,13 +127,13 @@ function log(event) {
   console.log(JSON.stringify({ts: new Date().toISOString(), ...event}));
 }
 
-async function readBody(req) {
+async function readBody(req, maxBody = MAX_BODY) {
   const parts = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_BODY) {
-      const err = new RangeError("Maximum payload is 64 KiB.");
+    if (size > maxBody) {
+      const err = new RangeError(maxBody === DEMO_MAX_BODY ? "Demo payload is too large." : "Maximum payload is 64 KiB.");
       err.status = 413;
       throw err;
     }
@@ -165,17 +170,31 @@ export function createServer() {
         if (file === "index.html") body = body.toString().replace("<body>", '<body data-server="true">');
         return send(res, 200, body, type);
       }
+      if (req.method === "GET" && url.pathname === "/api/demo/presets") {
+        return send(res, 200, {presets: Object.entries(DEMO_PRESETS).map(([id,p])=>({id,label:p.label,tasks:p.tasks.length}))});
+      }
       const runMatch = url.pathname.match(/^\/api\/runs\/([a-f0-9-]{32,36})$/);
       if (req.method === "GET" && runMatch) {
         const row = getRun.get(runMatch[1]);
         if (!row) return send(res, 404, {error:"Run expired or unknown."});
         return send(res, 200, JSON.parse(row.result));
       }
+      if (url.pathname === "/api/demo/run") {
+        if (req.method !== "POST") return send(res, 405, {error:"Method not allowed."});
+        if (rateLimit(demoHits, ip, DEMO_RATE_LIMIT, DEMO_RATE_WINDOW_MS)) return send(res, 429, {error:"Demo rate limit exceeded. Try again later."});
+        const contentType = (req.headers["content-type"] || "").split(";")[0].trim();
+        if (contentType !== "application/json") return send(res, 415, {error:"Use application/json."});
+        const payload = await readBody(req, DEMO_MAX_BODY);
+        const presetId = payload?.preset;
+        if (typeof presetId !== "string" || !DEMO_IDS.has(presetId)) throw new ValidationError("Unknown demo preset.");
+        const result = await run(getDemoPayload(presetId));
+        return send(res, 200, {...result, demo:true, preset:presetId});
+      }
       if (url.pathname === "/api/run" && req.method !== "POST") return send(res, 405, {error:"Method not allowed."});
       if (req.method !== "POST" || url.pathname !== "/api/run") return send(res, 404, {error:"Unknown route."});
       const auth = authError(req);
       if (auth) return send(res, auth === "Unauthorized." ? 401 : 503, {error: auth});
-      if (rateLimit(ip)) return send(res, 429, {error:"Rate limit exceeded. Try again later."});
+      if (rateLimit(hits, ip, RATE_LIMIT, RATE_WINDOW_MS)) return send(res, 429, {error:"Rate limit exceeded. Try again later."});
       const contentType = (req.headers["content-type"] || "").split(";")[0].trim();
       if (contentType !== "application/json") return send(res, 415, {error:"Use application/json."});
       const payload = await readBody(req);

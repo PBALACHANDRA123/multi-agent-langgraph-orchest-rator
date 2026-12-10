@@ -51,6 +51,35 @@ function review(task, value) {
   return value.length > 0 && value.every(hit => source[hit.line - 1] === hit.quote);
 }
 
+export const DEMO_PRESETS = Object.freeze({
+  "operations-handoff": Object.freeze({
+    label: "Operations handoff",
+    tasks: Object.freeze([
+      {kind:"evidence", query:"deployment", text:"Build passed all checks.\nDeployment is scheduled for Friday.\nOwner is Maya."},
+      {kind:"sum", values:[12,7,4]}
+    ])
+  }),
+  "evidence-missing": Object.freeze({
+    label: "Evidence missing",
+    tasks: Object.freeze([
+      {kind:"evidence", query:"budget", text:"The release is ready.\nThe owner signed off."}
+    ])
+  }),
+  "calculation-batch": Object.freeze({
+    label: "Calculation batch",
+    tasks: Object.freeze([
+      {kind:"sum", values:[18,24,-5]},
+      {kind:"words", text:"Review the release notes"}
+    ])
+  })
+});
+
+export function getDemoPayload(id) {
+  const preset = DEMO_PRESETS[id];
+  if (!preset) throw new ValidationError("Unknown demo preset.");
+  return {tasks: JSON.parse(JSON.stringify(preset.tasks))};
+}
+
 export function createRunner(summarize) {
   const workers = {
     sum: task => task.values.reduce((sum,n) => sum+n, 0),
@@ -61,6 +90,7 @@ export function createRunner(summarize) {
       return summarize(task.text);
     }
   };
+  // LangGraph StateGraph: explicit planner -> specialist worker -> reviewer loop.
   const graph = new StateGraph(State).addNode("plan", s => ({trace: step(s,"plan")}));
   for (const [name,work] of Object.entries(workers)) {
     graph.addNode(name, async s => ({value: await work(current(s)), trace: step(s,name)}));
