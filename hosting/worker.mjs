@@ -61,13 +61,18 @@ async function d1RateLimit(env, ip, limit, windowMs, scope='run'){
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS rate_limits (scope TEXT NOT NULL, ip TEXT NOT NULL, window_start INTEGER NOT NULL, count INTEGER NOT NULL, PRIMARY KEY(scope,ip))").run();
   const now = Date.now();
   const windowStart = Math.floor(now / windowMs) * windowMs;
-  const row = await env.DB.prepare("SELECT window_start,count FROM rate_limits WHERE scope=? AND ip=?").bind(scope, ip).first();
-  let count = 1;
-  if(row && Number(row.window_start) === windowStart) count = Number(row.count) + 1;
-  await env.DB.prepare("INSERT INTO rate_limits(scope,ip,window_start,count) VALUES (?,?,?,?) ON CONFLICT(scope,ip) DO UPDATE SET window_start=excluded.window_start,count=excluded.count").bind(scope, ip, windowStart, count).run();
+  // Atomic upsert+increment: one SQL statement (no read-then-write race).
+  const row = await env.DB.prepare(
+   "INSERT INTO rate_limits(scope,ip,window_start,count) VALUES (?,?,?,1) " +
+   "ON CONFLICT(scope,ip) DO UPDATE SET " +
+   "window_start=excluded.window_start, " +
+   "count=CASE WHEN rate_limits.window_start=excluded.window_start THEN rate_limits.count+1 ELSE 1 END " +
+   "RETURNING count"
+  ).bind(scope, ip, windowStart).first();
+  const count = Number(row?.count ?? 1);
   return count > limit;
  } catch {
-  // If D1 not available/misconfigured, fall back to other limiters; do not silently allow unbounded traffic when binding exists.
+  // If D1 not available/misconfigured, fall back to other limiters.
   return false;
  }
 }

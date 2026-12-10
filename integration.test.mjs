@@ -177,6 +177,17 @@ test("rate limit returns 429", async () => {
   } finally { await s.close(); }
 });
 
+test("rate limit enforces under concurrent requests", async () => {
+  const s = await startServer({RATE_LIMIT:"2", RATE_WINDOW_MS:"60000"});
+  try {
+    const reqs = Array.from({length:8}, () => fetch(s.base + "/api/run", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(sample)}));
+    const results = await Promise.all(reqs);
+    const statuses = results.map(r => r.status);
+    assert.equal(statuses.filter(s => s === 200).length, 2);
+    assert.equal(statuses.filter(s => s === 429).length, 6);
+  } finally { await s.close(); }
+});
+
 test("public deployment mode requires API key", async () => {
   const dir = mkdtempSync(join(tmpdir(), "relay-"));
   const db = join(dir, "runs.sqlite3");

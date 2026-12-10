@@ -93,15 +93,15 @@ See `.env.example`. Key vars:
 - Verified against a local OpenAI-compatible endpoint using env credentials (not printed): model listing succeeded, chat completion succeeded (`model=auto`), and this repo's server returned an accepted summary run (`/health` modelConfigured=true, `POST /api/run` summary task accepted with receipt). Summary text is sent only to the configured provider.
 
 ## Tests / checks (actual)
-Run on 2026-12-10 in this environment (Node v24.24.0):
+Run on 2026-12-10 in this environment (Node v24.24.0, Linux aarch64):
 - `npm run check`: PASS
-- `npm test` (unit + worker build/import test): PASS (6/6 total across `test.mjs`, `worker.test.mjs`)
-- `node --test integration.test.mjs`: PASS (7/7) (includes explicit 429 rate-limit rejection + `PUBLIC_MODE` auth-required check)
+- `npm test` (unit + worker build/import test): PASS (6/6) (includes worker demo/quota/429 path and concurrent D1-limiter simulation)
+- `node --test integration.test.mjs`: PASS (9/9) (includes auth, DB persistence/receipt, validation/413, demo no-key isolation, 429, and concurrent 429 enforcement)
 - `npm run build`: PASS
 - `npm run build:hosting`: PASS
 - `npm audit --omit=dev --audit-level=high`: PASS (0 vulnerabilities)
-- `npm run bench` (2 runs): `mean_ms=6.3258 p50=5.9866 p95=9.6233 min=3.6336 max=21.8455`; `mean_ms=6.0561 p50=5.2181 p95=10.9503 min=3.074 max=17.5234`
-- Playwright E2E (`e2e/app.spec.mjs`, desktop + mobile): PASS (6/6) after installing approved browser libs.
+- `npm run bench` (sample payload, 10 warmups + 100 runs): run1 `mean_ms=6.7022 p50=6.0730 p95=10.7530 min=4.0441 max=25.1354`; run2 `mean_ms=6.3977 p50=5.7365 p95=10.5579 min=3.9958 max=17.7903`
+- Playwright E2E (`e2e/app.spec.mjs`, desktop + mobile): PASS (8/8) including private-mode auth flow (local test secret via Playwright webServer env).
 
 ## Docker / CI
 - Dockerfile: Node 24 multi-stage, non-root, `/data` volume, healthcheck. **Not executed locally** (Docker unavailable in this environment).
@@ -115,7 +115,7 @@ Run on 2026-12-10 in this environment (Node v24.24.0):
 ## Security notes / known limitations
 - No secrets committed; local key-value scan found no env secret in repo files. Use env vars only.
 - Recruiter-friendly demo access: the live deployment requires an API key (by design, to avoid public abuse/cost). Do not expose the key in client code/URLs/logs. Safe options: share the key privately with trusted reviewers, or deploy a separate no-secret public demo with strict edge rate limiting/WAF, no LLM, and low quotas (not enabled here to avoid abuse/cost risk).
-- Rate limiting: Worker uses Cloudflare Rate Limiting binding (`RATE_LIMITER`) when available plus a D1-backed counter (`rate_limits` table, per scope/IP/window) as distributed fallback, and in-isolate fallback for local/dev. `/api/run` and `/api/demo/run` have separate quotas. Controlled live verification (spaced 2s): temporary `DEMO_RATE_LIMIT=2` deploy returned `200,200,429,429` on `POST /api/demo/run` (actual HTTP 429). Limit restored to 10.
+- Rate limiting: Worker uses Cloudflare Rate Limiting binding (`RATE_LIMITER`) when available plus a D1-backed counter (`rate_limits` table, per scope/IP/window) as distributed fallback, and in-isolate fallback for local/dev. The D1 counter uses an atomic single-statement `INSERT ... ON CONFLICT ... RETURNING count` upsert (no read-then-write race). `/api/run` and `/api/demo/run` have separate quotas. Controlled live verification (spaced 2s): temporary `DEMO_RATE_LIMIT=2` deploy returned `200,200,429,429` on `POST /api/demo/run` (actual HTTP 429). Limit restored to 10.
 - `PUBLIC_MODE=true` refuses `/api/run` unless `API_KEY` is configured; enable API key + TLS + upstream limits for any public exposure.
 - Summary worker sends supplied text to configured model provider; factual correctness is not guaranteed. Public deployment keeps LLM summaries disabled. Legitimate free-tier LLM options investigated (not enabled): Cloudflare Workers AI (free allocation exists, but binding/account enablement and possible post-allocation charges mean zero-cost cannot be confirmed from this environment) and OpenRouter free models (require account/API key/terms; not zero-cost/secret-free to enable here). Enabled only if zero-cost confirmed: **not enabled**.
 - Browser E2E required approved system libs on this host; CI uses `playwright install --with-deps`.
