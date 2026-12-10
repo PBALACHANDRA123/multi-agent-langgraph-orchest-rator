@@ -2,7 +2,7 @@
 
 [Run on the public LangGraph server](https://balu-relay-langgraph.zestyburr128.chatgpt.site/) · [Open the browser-only workflow console](https://pbalachandra123.github.io/relay/)
 
-Edit a queue, route each task through a compiled LangGraph StateGraph, and inspect the worker output and review decision. The browser-only console executes in the browser. It sends no task data to a model. The Node server uses the same graph and can enable a model-backed summary worker.
+Routes a task queue through a compiled LangGraph `StateGraph` and returns worker outputs plus review decisions. Browser-only mode runs locally in the page (no model). The Node server and hosted Worker run the same graph server-side; summary tasks can use an OpenAI-compatible model when configured.
 
 ```mermaid
 flowchart TD
@@ -23,42 +23,76 @@ flowchart TD
 |---|---|---|
 | sum | Bounded integer array | Recomputes using integer arithmetic |
 | words | Text | Checks whitespace-delimited token count |
-| evidence | Query and newline-delimited source | Checks returned quotations against numbered nonempty source lines. Zero matches require review. Ranking uses distinct shared terms. |
-| summary | Text, configured server only | Checks output presence and length. Factual accuracy needs human review. |
+| evidence | Query + newline-delimited source | Checks returned quotations against numbered nonempty source lines; zero matches require review |
+| summary | Text (model-enabled runtime) | Checks output presence/length; factual accuracy still needs human review |
 
-## Run
+## Requirements
+- Node.js **24+** (Node server uses `node:sqlite`). Verified locally with Node v24.24.0 on Linux ARM64.
+- npm.
 
-Use Node 24. From this directory run:
+## Setup / Run (Node server)
 
 ```sh
 npm ci
+npm run check
 npm test
+node --test integration.test.mjs
 npm run build
 npm start
 ```
 
-Open http://127.0.0.1:8000. POST JSON to /api/run using the checked-in fixture:
+Open http://127.0.0.1:8000.
 
-```sh
-curl -sS -H 'Content-Type: application/json' --data-binary @public/sample.json http://127.0.0.1:8000/api/run
-node bench.mjs
-```
+## API
 
-The API retains the latest 100 completed runs in SQLite. APP_DB selects the database file. Requests are capped at 64 KiB and 100 tasks. Keep the API on loopback or authenticate upstream before sharing it. The static demo keeps results only in the current page.
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/health` | `{ok,runtime,modelConfigured,db,authRequired,publicMode}` |
+| GET | `/sample.json` | Sample payload |
+| POST | `/api/run` | JSON `{tasks:[...]}` -> `{results,trace,receipt}` |
+| GET | `/api/runs/:uuid` | Saved run JSON (404 if unknown/expired) |
 
-For an OpenAI-compatible local model, set MODEL_BASE_URL (default http://127.0.0.1:11434/v1), MODEL_NAME and optionally MODEL_API_KEY before starting the server. Submit {"tasks":[{"kind":"summary","text":"The build passed. The release is queued for Friday."}]}. This sends the supplied text to the configured provider. Credentials stay on the server.
+Status codes: `400` invalid input/JSON, `401` unauthorized (`API_KEY` set), `405` wrong method, `413` body > 64 KiB, `415` wrong content type, `429` rate limited, `500` internal, `502` model provider failure.
 
-## Deployment
+Limits: 1–100 tasks, 64 KiB body, sum up to 1000 integers (`-1000000..1000000`), text <= 10000 chars, evidence query <= 240 chars.
 
-```sh
-docker build -t relay .
-docker run --rm -p 127.0.0.1:8000:8000 -v relay-data:/data relay
-```
+## Configuration
+See `.env.example`. Key vars:
+- `HOST` / `PORT` / `APP_DB` (SQLite path; retains latest 100 runs)
+- `API_KEY` (bearer auth for `POST /api/run`; required when `PUBLIC_MODE=true`)
+- `RATE_LIMIT` / `RATE_WINDOW_MS` (per-process in-memory limiter)
+- `MODEL_BASE_URL`, `MODEL_NAME`, `MODEL_API_KEY` or `FREELLMAPI_API_KEY` (OpenAI-compatible summary endpoint). Credentials must stay in env; never commit them.
 
-The public GitHub Pages deployment serves the contents of dist/ under relay/ in the portfolio repository. Rebuild with npm ci and npm run build, then copy the three generated files into that directory to publish an update. CI tests the graph, builds the browser bundle and smoke-tests the container. The benchmark measures the sample graph in process, excluding HTTP, SQLite and model latency.
+## LLM integration (verified)
+- Verified against a local OpenAI-compatible endpoint using env credentials (not printed): model listing succeeded, chat completion succeeded (`model=auto`), and this repo's server returned an accepted summary run (`/health` modelConfigured=true, `POST /api/run` summary task accepted with receipt). Summary text is sent only to the configured provider.
 
-## Public API
+## Tests / checks (actual)
+Run on 2026-12-10 in this environment (Node v24.24.0):
+- `npm run check`: PASS
+- `npm test` (unit + worker build/import test): PASS (6/6 total across `test.mjs`, `worker.test.mjs`)
+- `node --test integration.test.mjs`: PASS (7/7) (includes explicit 429 rate-limit rejection + `PUBLIC_MODE` auth-required check)
+- `npm run build`: PASS
+- `npm run build:hosting`: PASS
+- `npm audit --omit=dev --audit-level=high`: PASS (0 vulnerabilities)
+- `npm run bench` (2 runs): `mean_ms=6.3258 p50=5.9866 p95=9.6233 min=3.6336 max=21.8455`; `mean_ms=6.0561 p50=5.2181 p95=10.9503 min=3.074 max=17.5234`
+- Playwright E2E (`e2e/app.spec.mjs`, desktop + mobile): PASS (6/6) after installing approved browser libs.
 
-The hosted Worker runs the same LangGraph graph server-side. POST JSON to `/api/run`. Its response includes a receipt URL that retrieves the saved result from D1 (SQLite). Anyone with that receipt can view the result until it ages out of the most recent 100 runs. Use sample data for demos. Check `/health` for model configuration. Hosted summary calls require sign-in and a configured model provider.
+## Docker / CI
+- Dockerfile: Node 24 multi-stage, non-root, `/data` volume, healthcheck. **Not executed locally** (Docker unavailable in this environment).
+- CI (`.github/workflows/ci.yml`) runs checks, unit/integration tests, builds, npm audit, benchmark, Playwright install+E2E, Docker build and container smoke test (including receipt retrieval).
 
-Build the hosted entry point with `npm ci && node hosting/build.mjs`. The D1 schema is in `drizzle/`.
+## Cloudflare Worker / D1
+- Worker source: `hosting/worker.mjs`; build: `npm run build:hosting` (PASS). D1 schema: `drizzle/0000_runs.sql`; binding config: `.openai/hosting.json`. Worker unit/build smoke: `worker.test.mjs` PASS.
+- `wrangler.toml` template included (replace `database_id`; set `API_KEY`/model secrets via `wrangler secret put`, never in file).
+- Not deployed or run against real Cloudflare/D1 credentials in this environment.
+
+## Security notes / known limitations
+- No secrets committed; local key-value scan found no env secret in repo files. Use env vars only.
+- Rate limit is per-process in-memory (resets on restart; use proxy/shared limiter for multi-instance/public).
+- `PUBLIC_MODE=true` refuses `/api/run` unless `API_KEY` is configured; enable API key + TLS + upstream limits for any public exposure.
+- Summary worker sends supplied text to configured model provider; factual correctness is not guaranteed.
+- Browser E2E required approved system libs on this host; CI uses `playwright install --with-deps`.
+- Real Docker/Cloudflare runtime not executed here (CI configured).
+
+## License
+MIT (`LICENSE`).

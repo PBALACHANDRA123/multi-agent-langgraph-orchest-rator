@@ -11,7 +11,8 @@ el('run').onclick=async()=>{
  try{
   const body=el('payload').value;JSON.parse(body);
   const response=await fetch('./api/run',{method:'POST',headers:{'Content-Type':'application/json'},body});
-  const data=await response.json();if(!response.ok)throw Error(data.error);
+  const data=await response.json().catch(()=>({error:'Invalid server response.'}));
+  if(!response.ok)throw Error(data.error || 'Request failed.');
   for(const item of data.results){
    const article=document.createElement('article'),title=document.createElement('strong'),route=document.createElement('div'),value=document.createElement('pre');
    title.textContent='Task '+item.task+' · '+(item.accepted?'Accepted':'Needs review');
@@ -19,7 +20,9 @@ el('run').onclick=async()=>{
    value.textContent=Array.isArray(item.result)?item.result.map(h=>'Line '+h.line+' · '+h.quote).join('\n')||'No matching evidence.':String(item.result);
    article.append(title,route,value);el('output').append(article);
   }
-  const link=document.createElement('a');link.href=data.receipt;link.textContent='Open saved run (JSON)';link.style.color='inherit';el('output').append(link);
-  el('status').textContent=data.results.filter(r=>r.accepted).length+' of '+data.results.length+' tasks accepted · saved on server';
+  if(data.receipt){
+   const link=document.createElement('a');link.href=data.receipt;link.textContent='Open saved run (JSON)';link.style.color='inherit';el('output').append(link);
+  }
+  el('status').textContent=data.results.filter(r=>r.accepted).length+' of '+data.results.length+' tasks accepted'+(data.receipt?' · saved on server':'');
  }catch(e){el('status').textContent=e.message;}finally{el('run').disabled=false;}
 };

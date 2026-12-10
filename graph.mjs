@@ -10,21 +10,29 @@ const words = text => text.match(/\S+/gu) ?? [];
 const lines = text => text.split(/\r?\n/u).map(line => line.trim()).filter(Boolean);
 const terms = text => new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
 
+export class ValidationError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "ValidationError";
+    this.status = 400;
+  }
+}
+
 function validate(tasks) {
   if (!Array.isArray(tasks) || tasks.length < 1 || tasks.length > 100)
-    throw new Error("Provide 1–100 tasks.");
+    throw new ValidationError("Provide 1–100 tasks.");
   for (const task of tasks) {
     if (task?.kind === "sum") {
       if (!Array.isArray(task.values) || task.values.length > 1000 ||
           !task.values.every(n => Number.isInteger(n) && Math.abs(n) <= 1e6))
-        throw new Error("Sum accepts up to 1000 integers from -1000000 to 1000000.");
+        throw new ValidationError("Sum accepts up to 1000 integers from -1000000 to 1000000.");
     } else if (["words", "evidence", "summary"].includes(task?.kind)) {
       if (typeof task.text !== "string" || task.text.length > 10000)
-        throw new Error("Text must be a string of up to 10000 characters.");
-      if (task.kind === "summary" && !task.text.trim()) throw new Error("Summary needs source text.");
+        throw new ValidationError("Text must be a string of up to 10000 characters.");
+      if (task.kind === "summary" && !task.text.trim()) throw new ValidationError("Summary needs source text.");
       if (task.kind === "evidence" && (typeof task.query !== "string" || task.query.length > 240 || !terms(task.query).size))
-        throw new Error("Evidence needs a search phrase of up to 240 characters.");
-    } else throw new Error("Unknown task kind.");
+        throw new ValidationError("Evidence needs a search phrase of up to 240 characters.");
+    } else throw new ValidationError("Unknown task kind.");
   }
 }
 
@@ -49,7 +57,7 @@ export function createRunner(summarize) {
     words: task => words(task.text).length,
     evidence: retrieve,
     summary: task => {
-      if (!summarize) throw new Error("Summary requires the model-enabled server.");
+      if (!summarize) throw new ValidationError("Summary requires the model-enabled server.");
       return summarize(task.text);
     }
   };

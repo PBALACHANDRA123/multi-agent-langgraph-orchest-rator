@@ -1,4 +1,4 @@
-import {createRunner} from "../graph.mjs";
+import {createRunner, ValidationError} from "../graph.mjs";
 const el = id => document.getElementById(id);
 const presets = [
   [{kind:"evidence",query:"deployment",text:"Build passed all checks.\nDeployment is scheduled for Friday.\nOwner is Maya."},{kind:"sum",values:[12,7,4]}],
@@ -16,7 +16,8 @@ el("run").onclick=async()=>{
     let data;
     if(document.body.dataset.server){
       const response=await fetch("./api/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
-      data=await response.json();if(!response.ok)throw new Error(data.error);
+      data=await response.json().catch(()=>({error:"Invalid server response."}));
+      if(!response.ok)throw new Error(data.error || "Request failed.");
     }else data=await local(payload);
     el("status").textContent=data.results.filter(r=>r.accepted).length+" of "+data.results.length+" tasks accepted";
     for(const result of data.results){
@@ -26,6 +27,12 @@ el("run").onclick=async()=>{
       output.textContent=Array.isArray(result.result)?result.result.map(hit=>"Line "+hit.line+" · "+hit.quote).join("\n")||"No matching evidence.":String(result.result);
       row.append(title,route,output);el("output").append(row);
     }
-  }catch(error){el("status").textContent=error.message;}
+    if(data.receipt){
+      const link=document.createElement("a");
+      link.href=data.receipt; link.textContent="Open saved run (JSON)"; link.style.color="inherit";
+      el("output").append(link);
+      el("status").textContent+=" · saved on server";
+    }
+  }catch(error){el("status").textContent=error instanceof Error ? error.message : String(error);}
   finally{el("run").disabled=false;}
 };

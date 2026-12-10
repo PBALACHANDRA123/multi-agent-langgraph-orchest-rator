@@ -4,7 +4,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -12,12 +12,26 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run check
       - run: npm test
+      - run: node --test integration.test.mjs
       - run: npm run build
+      - run: npm run build:hosting
+      - run: npm audit --omit=dev --audit-level=high
       - run: node bench.mjs
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
       - run: docker build -t relay .
-      - run: |
+      - name: Container smoke test
+        run: |
           docker run -d --name relay -p 127.0.0.1:8000:8000 relay
-          curl -fsS --retry 10 --retry-all-errors http://localhost:8000/health
-          curl -fsS -H 'Content-Type: application/json' --data-binary @public/sample.json http://localhost:8000/api/run | jq -S . > /tmp/actual
+          trap 'docker logs relay || true; docker rm -f relay || true' EXIT
+          curl -fsS --retry 10 --retry-all-errors http://localhost:8000/health | jq -e '.ok==true'
+          RUN_JSON=$(curl -fsS -H 'Content-Type: application/json' --data-binary @public/sample.json http://localhost:8000/api/run)
+          echo "$RUN_JSON" | jq -e '.receipt|startswith("/api/runs/")'
+          echo "$RUN_JSON" | jq 'del(.receipt)' | jq -S . > /tmp/actual
           jq -S . expected.json | diff - /tmp/actual
+          RECEIPT=$(echo "$RUN_JSON" | jq -r '.receipt')
+          curl -fsS "http://localhost:8000${RECEIPT}" | jq -S . > /tmp/saved
+          diff /tmp/actual /tmp/saved
