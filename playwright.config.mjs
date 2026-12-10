@@ -2,6 +2,8 @@ import {defineConfig, devices} from '@playwright/test';
 
 const PORT = process.env.E2E_PORT || '8124';
 const BASE = process.env.E2E_BASE_URL || `http://127.0.0.1:${PORT}`;
+const KEY = process.env.E2E_API_KEY || 'test-secret';
+if (!process.env.E2E_BASE_URL) process.env.E2E_API_KEY = KEY;
 
 export default defineConfig({
   testDir: './e2e',
@@ -14,7 +16,7 @@ export default defineConfig({
     trace: 'off',
   },
   webServer: process.env.E2E_BASE_URL ? undefined : {
-    command: `APP_DB=/tmp/relay-e2e.sqlite3 PORT=${PORT} HOST=127.0.0.1 node server.mjs`,
+    command: `APP_DB=/tmp/relay-e2e.sqlite3 PORT=${PORT} HOST=127.0.0.1 PUBLIC_MODE=true API_KEY=${process.env.E2E_API_KEY || 'test-secret'} RATE_LIMIT=100 DEMO_RATE_LIMIT=100 node server.mjs`,
     url: `${BASE}/health`,
     reuseExistingServer: false,
     timeout: 30000,

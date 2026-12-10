@@ -24,14 +24,24 @@ test("hosted worker build is importable and serves core routes", async () => {
     return {
       async first(){
         if(sql.includes('SELECT result FROM runs WHERE receipt=?')){ const row=rows.find(r=>r.receipt===args[0]); return row?{result:row.result}:null;}
-        if(sql.includes('SELECT window_start,count FROM rate_limits')){
+        if(sql.includes('SELECT window_start,count FROM rate_limits') && sql.trim().startsWith('SELECT')){
           const k=args[0]+':'+args[1]; const row=rateRows.get(k); return row?{window_start:row.window_start,count:row.count}:null;
+        }
+        if(sql.includes('INSERT INTO rate_limits') && sql.includes('RETURNING count')){
+          // Atomic upsert simulation (single-statement behavior).
+          const [scope, ip, windowStart] = args;
+          const k = scope+':'+ip;
+          const prev = rateRows.get(k);
+          const count = (prev && Number(prev.window_start) === Number(windowStart)) ? Number(prev.count) + 1 : 1;
+          rateRows.set(k, {window_start:Number(windowStart), count});
+          return {count};
         }
         return null;
       },
       async run(){
+        if(sql.includes('CREATE TABLE IF NOT EXISTS rate_limits')) return {success:true};
         if(sql.includes('INSERT INTO runs')) rows.push({receipt:args[0], result:args[1]});
-        if(sql.includes('INSERT INTO rate_limits')){
+        if(sql.includes('INSERT INTO rate_limits') && !sql.includes('RETURNING')){
           rateRows.set(args[0]+':'+args[1], {window_start:args[2], count:args[3]});
         }
         return {success:true};
@@ -83,6 +93,15 @@ test("hosted worker build is importable and serves core routes", async () => {
   const rlEnv = {...env, API_KEY:"secret", RATE_LIMITER:{async limit(){ return {success:false}; }}};
   const limitedByBinding = await worker.fetch(new Request("http://localhost/api/run", {method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer secret","cf-connecting-ip":"9.9.9.9"}, body:JSON.stringify({tasks:[{kind:"sum",values:[1]}]})}), rlEnv);
   assert.equal(limitedByBinding.status, 429);
+
+  // Concurrency: D1 atomic limiter should allow exactly N under parallel load.
+  const concRows=[]; const concRate=new Map();
+  function concStmt(sql,args=[]){ return { async first(){ if(sql.includes('INSERT INTO rate_limits') && sql.includes('RETURNING count')){ const [scope,ip,windowStart]=args; const k=scope+':'+ip; const prev=concRate.get(k); const count=(prev && Number(prev.window_start)===Number(windowStart))?Number(prev.count)+1:1; concRate.set(k,{window_start:Number(windowStart),count}); return {count}; } if(sql.includes('SELECT result FROM runs WHERE receipt=?')){ const row=concRows.find(r=>r.receipt===args[0]); return row?{result:row.result}:null; } return null; }, async run(){ if(sql.includes('CREATE TABLE IF NOT EXISTS rate_limits')) return {success:true}; if(sql.includes('INSERT INTO runs')) concRows.push({receipt:args[0],result:args[1]}); return {success:true}; } }; }
+  const concEnv={ DB:{ prepare(sql){ return { bind(...args){ return concStmt(sql,args); }, ...concStmt(sql,[]) }; }, async batch(stmts){ for(const s of stmts) await s.run?.(); } }, PUBLIC_MODE:"true", DEMO_RATE_LIMIT:"2", DEMO_RATE_WINDOW_MS:"60000" };
+  const reqs = Array.from({length:8}, ()=>worker.fetch(new Request("http://localhost/api/demo/run", {method:"POST", headers:{"Content-Type":"application/json","cf-connecting-ip":"3.3.3.3"}, body:JSON.stringify({preset:"operations-handoff"})}), concEnv));
+  const statuses = (await Promise.all(reqs)).map(r=>r.status);
+  assert.equal(statuses.filter(s=>s===200).length, 2);
+  assert.equal(statuses.filter(s=>s===429).length, 6);
 
   rmSync(dir, {recursive:true, force:true});
 });
