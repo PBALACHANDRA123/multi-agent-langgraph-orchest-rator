@@ -4,7 +4,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -19,11 +19,8 @@ jobs:
       - run: npm run build:hosting
       - run: npm audit --omit=dev --audit-level=high
       - run: node bench.mjs
-      - name: Install Playwright browser deps
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libnspr4 libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libxkbcommon0 libatspi2.0-0t64 libxdamage1 libcairo2 libpango-1.0-0 libasound2t64
-          npx playwright install chromium
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - run: docker build -t relay .
       - name: Container smoke test
