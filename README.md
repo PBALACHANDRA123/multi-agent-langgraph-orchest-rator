@@ -1,6 +1,6 @@
 # Relay · Multi-Agent LangGraph Orchestrator
 
-[Run Relay in your browser](https://pbalachandra123.github.io/relay/) · [Watch four workflows](https://pbalachandra123.github.io/clips/multi-agent-langgraph-orchest-rator.mp4) · [Worker health](https://relay-langgraph-orchestrator.pbalachandrap001.workers.dev/health)
+[Run Relay in your browser](https://pbalachandra123.github.io/relay/) · [Watch four workflows](https://pbalachandra123.github.io/clips/multi-agent-langgraph-orchest-rator.mp4) · [Live Relay server](https://balu-relay-langgraph.zestyburr128.chatgpt.site/) · [Run the API](https://balu-relay-langgraph.zestyburr128.chatgpt.site/projects/relay) · [Health](https://balu-relay-langgraph.zestyburr128.chatgpt.site/health)
 
 ## Browser inference
 
@@ -8,7 +8,7 @@ Select **AI summary · local model** and click **Run workflow**. The first run d
 
 The reviewer checks output shape only. In a Chromium run the model retained the owner but omitted the Friday deadline. Check the original before relying on any generated result. Other workflows run without model downloads.
 
-Rebuild with `npm ci && npm run build`, serve `dist` as static files and open `/relay/`. The Worker is deployed separately. Its hosted UI can lag this source. Use the browser link above for the no-key workflow.
+Rebuild with `npm ci && npm run build`, serve `dist` as static files and open `/relay/`. The hosted workflow server provides preset execution, and the browser app provides optional model inference. The original workers.dev deployment is separate and may run older code.
 
 Routes a task queue through a compiled LangGraph `StateGraph` and returns worker outputs plus review decisions. The public page includes a **no-key demo mode** (isolated preset workflows only). Private `/api/run` remains API-key protected.
 
@@ -44,8 +44,8 @@ flowchart LR
 - Private API remains protected: `POST /api/run` requires `Authorization: Bearer <API_KEY>` when configured/public mode.
 
 ```sh
-curl -sS https://relay-langgraph-orchestrator.pbalachandrap001.workers.dev/api/demo/presets
-curl -sS -X POST https://relay-langgraph-orchestrator.pbalachandrap001.workers.dev/api/demo/run \
+curl -sS https://balu-relay-langgraph.zestyburr128.chatgpt.site/api/demo/presets
+curl -sS -X POST https://balu-relay-langgraph.zestyburr128.chatgpt.site/api/demo/run \
   -H 'content-type: application/json' \
   -d '{"preset":"operations-handoff"}'
 ```
