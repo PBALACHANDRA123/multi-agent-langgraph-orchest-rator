@@ -107,3 +107,36 @@ test("hosted worker build is importable and serves core routes", async () => {
 });
 
 function pathToFileURL(p){ return new URL(`file://${p}`); }
+
+import {runInNewContext} from 'node:vm';
+test('hosted public UI posts preset only and never forwards the private key',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'relay-client-'));
+  try {
+    const outfile=join(dir,'ui.mjs');
+    await build({entryPoints:['hosting/worker.mjs'],bundle:true,format:'esm',platform:'browser',outfile,loader:{'.html':'text','.css':'text','.client':'text'}});
+    const worker=(await import(pathToFileURL(outfile).href)).default;
+    const js=await (await worker.fetch(new Request('https://example.org/app.js'),{})).text();
+    const nodes={};
+    const getElementById=id=>nodes[id]??={selectedIndex:0,replaceChildren(){},append(){}};
+    getElementById('mode').value='demo';
+    getElementById('apikey').value='private-example';
+    let request;
+    runInNewContext(js,{document:{getElementById},fetch:async(url,init)=>{
+      request={url,...init};
+      return Response.json({results:[],demo:true});
+    }});
+    for(const [i,preset] of ['operations-handoff','evidence-missing','calculation-batch'].entries()){
+      nodes.preset.selectedIndex=i;
+      nodes.preset.onchange();
+      await nodes.run.onclick();
+      assert.equal(request.url,'./api/demo/run');
+      assert.deepEqual(JSON.parse(request.body),{preset});
+      assert.equal(request.headers.Authorization,undefined);
+    }
+    nodes.mode.value='private';
+    nodes.mode.onchange();
+    await nodes.run.onclick();
+    assert.equal(request.url,'./api/run');
+    assert.equal(request.headers.Authorization,'Bearer private-example');
+  } finally {rmSync(dir,{recursive:true,force:true});}
+});

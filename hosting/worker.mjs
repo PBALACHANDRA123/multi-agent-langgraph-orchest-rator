@@ -3,7 +3,7 @@ import html from '../web/index.html';
 import css from '../web/style.css';
 import js from './ui.client';
 import sample from '../public/sample.json';
-const assets=new Map([['/',[html,'text/html']],['/app.js',[js,'text/javascript']],['/style.css',[css,'text/css']]]);
+const assets=new Map([['/',[html,'text/html']],['/app.js',['const presets='+JSON.stringify(DEMO_PRESETS)+';\n'+js,'text/javascript']],['/style.css',[css,'text/css']]]);
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'; base-uri 'none'"};
 const json=(value,status=200)=>Response.json(value,{status,headers});
 const hits=new Map();

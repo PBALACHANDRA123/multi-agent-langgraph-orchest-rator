@@ -1,18 +1,24 @@
 const el=id=>document.getElementById(id);
-const presets=[
- [{kind:'evidence',query:'deployment',text:'Build passed.\nDeployment is scheduled for Friday.'},{kind:'sum',values:[12,7,4]}],
- [{kind:'evidence',query:'budget',text:'The release is ready.'}],
- [{kind:'sum',values:[18,24,-5]},{kind:'words',text:'Review the release notes'}]
-];
-function reset(){el('payload').value=JSON.stringify({tasks:presets[el('preset').selectedIndex]},null,2);}
+const ids=Object.keys(presets);
+function reset(){
+ const demo=el('mode').value==='demo';
+ el('payload').disabled=el('apikey').disabled=demo;
+ el('apikey').placeholder=demo?'No key needed':'Bearer token';
+ el('mode-note').textContent=demo?'Only the selected sample runs. No key or saved receipt.':'Custom tasks require a private key on this deployment.';
+ el('payload').value=JSON.stringify({tasks:presets[ids[el('preset').selectedIndex]].tasks},null,2);
+ el('output').replaceChildren();
+ el('status').textContent='Ready to run.';
+}
+el('mode').onchange=reset;
 el('preset').onchange=reset;reset();
 el('run').onclick=async()=>{
  el('run').disabled=true;el('output').replaceChildren();el('status').textContent='Running on server…';
  try{
-  const body=el('payload').value;JSON.parse(body);
+  const demo=el('mode').value==='demo';
+  const body=demo?JSON.stringify({preset:ids[el('preset').selectedIndex]}):el('payload').value;JSON.parse(body);
   const key=el('apikey')?.value?.trim();
-  const headers={'Content-Type':'application/json'}; if(key) headers.Authorization='Bearer '+key;
-  const response=await fetch('./api/run',{method:'POST',headers,body});
+  const headers={'Content-Type':'application/json'}; if(!demo && key) headers.Authorization='Bearer '+key;
+  const response=await fetch(demo?'./api/demo/run':'./api/run',{method:'POST',headers,body});
   const data=await response.json().catch(()=>({error:'Invalid server response.'}));
   if(!response.ok)throw Error(data.error || 'Request failed.');
   for(const item of data.results){
@@ -25,6 +31,6 @@ el('run').onclick=async()=>{
   if(data.receipt){
    const link=document.createElement('a');link.href=data.receipt;link.textContent='Open saved run (JSON)';link.style.color='inherit';el('output').append(link);
   }
-  el('status').textContent=data.results.filter(r=>r.accepted).length+' of '+data.results.length+' tasks accepted'+(data.receipt?' · saved on server':'');
+  el('status').textContent=data.results.filter(r=>r.accepted).length+' of '+data.results.length+' tasks accepted'+(data.demo?' · public demo':'')+(data.receipt?' · saved on server':'');
  }catch(e){el('status').textContent=e.message;}finally{el('run').disabled=false;}
 };
