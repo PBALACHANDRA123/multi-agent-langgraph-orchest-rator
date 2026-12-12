@@ -1,6 +1,14 @@
 # Relay · Multi-Agent LangGraph Orchestrator
 
-[Live demo (Cloudflare Worker, no key needed for sample demo)](https://relay-langgraph-orchestrator.pbalachandrap001.workers.dev/) · [Browser-only workflow console (GitHub Pages)](https://pbalachandra123.github.io/relay/)
+[Run Relay in your browser](https://pbalachandra123.github.io/relay/) · [Watch four workflows](https://pbalachandra123.github.io/clips/multi-agent-langgraph-orchest-rator.mp4) · [Worker health](https://relay-langgraph-orchestrator.pbalachandrap001.workers.dev/health)
+
+## Browser inference
+
+Select **AI summary · local model** and click **Run workflow**. The first run downloads Transformers.js and quantized [FLAN-T5 Small](https://huggingface.co/Xenova/flan-t5-small). Inference runs locally using WebAssembly. No provider key is required. Use short non-sensitive English samples. The browser limits each workflow to one summary of up to 1,200 characters.
+
+The reviewer checks output shape only. In a Chromium run the model retained the owner but omitted the Friday deadline. Check the original before relying on any generated result. Other workflows run without model downloads.
+
+Rebuild with `npm ci && npm run build`, serve `dist` as static files and open `/relay/`. The Worker is deployed separately. Its hosted UI can lag this source. Use the browser link above for the no-key workflow.
 
 Routes a task queue through a compiled LangGraph `StateGraph` and returns worker outputs plus review decisions. The public page includes a **no-key demo mode** (isolated preset workflows only). Private `/api/run` remains API-key protected.
 
@@ -84,10 +92,8 @@ See `.env.example`. Key vars:
 - `RATE_LIMIT` / `RATE_WINDOW_MS` (per-process in-memory limiter)
 - `MODEL_BASE_URL`, `MODEL_NAME`, `MODEL_API_KEY` or `FREELLMAPI_API_KEY` (OpenAI-compatible summary endpoint). Credentials must stay in env; never commit them.
 
-## Live deployment (verified)
-- Live demo (Cloudflare Workers + D1, workers.dev, HTTPS): https://relay-langgraph-orchestrator.pbalachandrap001.workers.dev
-- Verified live: `/health` returned `ok:true`, `runtime:worker`, `modelConfigured:false`, `authRequired:true`, `publicMode:true`; unauthenticated `/api/run` returned 401; authenticated sample run returned accepted results + receipt; receipt retrieval matched stored result; browser smoke (Playwright) passed against live URL.
-- LLM summaries are disabled on the public Worker (no legitimate remotely accessible free provider configured/verified for this runtime). Local OpenAI-compatible summary path was verified in development with env credentials (not printed).
+## Worker configuration
+The Worker health endpoint reported modelConfigured false. Its public preset API and the browser-only summary are separate. Private summaries require a configured provider.
 
 ## LLM integration (verified local path)
 - Verified against a local OpenAI-compatible endpoint using env credentials (not printed): model listing succeeded, chat completion succeeded (`model=auto`), and this repo's server returned an accepted summary run (`/health` modelConfigured=true, `POST /api/run` summary task accepted with receipt). Summary text is sent only to the configured provider.
@@ -110,16 +116,12 @@ Run on 2026-12-10 in this environment (Node v24.24.0, Linux aarch64):
 ## Cloudflare Worker / D1 (deployed)
 - Worker source: `hosting/worker.mjs`; build: `npm run build:hosting` (PASS). D1 schema: `drizzle/0000_runs.sql`; binding config: `.openai/hosting.json`. Worker unit/build smoke: `worker.test.mjs` PASS.
 - `wrangler.toml` configured for workers.dev (free-plan-compatible: Worker + D1 + rate-limit binding). `API_KEY` stored as Worker secret (not in repo). Do not commit secrets.
-- Deployed and smoke-verified: https://relay-langgraph-orchestrator.pbalachandrap001.workers.dev (health/auth/run/receipt/browser).
 
 ## Security notes / known limitations
 - No secrets committed; local key-value scan found no env secret in repo files. Use env vars only.
-- Recruiter-friendly demo access: the live deployment requires an API key (by design, to avoid public abuse/cost). Do not expose the key in client code/URLs/logs. Safe options: share the key privately with trusted reviewers, or deploy a separate no-secret public demo with strict edge rate limiting/WAF, no LLM, and low quotas (not enabled here to avoid abuse/cost risk).
 - Rate limiting: Worker uses Cloudflare Rate Limiting binding (`RATE_LIMITER`) when available plus a D1-backed counter (`rate_limits` table, per scope/IP/window) as distributed fallback, and in-isolate fallback for local/dev. The D1 counter uses an atomic single-statement `INSERT ... ON CONFLICT ... RETURNING count` upsert (no read-then-write race). `/api/run` and `/api/demo/run` have separate quotas. Controlled live verification (spaced 2s): temporary `DEMO_RATE_LIMIT=2` deploy returned `200,200,429,429` on `POST /api/demo/run` (actual HTTP 429). Limit restored to 10.
 - `PUBLIC_MODE=true` refuses `/api/run` unless `API_KEY` is configured; enable API key + TLS + upstream limits for any public exposure.
-- Summary worker sends supplied text to configured model provider; factual correctness is not guaranteed. Public deployment keeps LLM summaries disabled. Legitimate free-tier LLM options investigated (not enabled): Cloudflare Workers AI (free allocation exists, but binding/account enablement and possible post-allocation charges mean zero-cost cannot be confirmed from this environment) and OpenRouter free models (require account/API key/terms; not zero-cost/secret-free to enable here). Enabled only if zero-cost confirmed: **not enabled**.
 - Browser E2E required approved system libs on this host; CI uses `playwright install --with-deps`.
-- Real Docker runtime not executed locally in this session (CI configured). Cloudflare Worker deployed/verified on workers.dev (see Live deployment).
 
 ## License
 MIT (`LICENSE`).
