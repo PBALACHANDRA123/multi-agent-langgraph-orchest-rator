@@ -6,7 +6,7 @@
 
 Select **AI summary · local model** and click **Run workflow**. The first run downloads Transformers.js and quantized [FLAN-T5 Small](https://huggingface.co/Xenova/flan-t5-small). Inference runs locally using WebAssembly. No provider key is required. Use short non-sensitive English samples. The browser limits each workflow to one summary of up to 1,200 characters.
 
-The reviewer checks output shape only. In a Chromium run the model retained the owner but omitted the Friday deadline. Check the original before relying on any generated result. Other workflows run without model downloads.
+Changed summaries require human review. Only a trimmed exact copy under the length limit passes automatically. This conservative rule cannot validate facts. In a Chromium run the model retained the owner but omitted the Friday deadline. Check the original before relying on any generated result. Other workflows run without model downloads.
 
 Rebuild with `npm ci && npm run build`, serve `dist` as static files and open `/relay/`. The hosted workflow server provides preset execution, and the browser app provides optional model inference. The original workers.dev deployment is separate and may run older code.
 

@@ -46,7 +46,7 @@ function retrieve(task) {
 function review(task, value) {
   if (task.kind === "sum") return BigInt(value) === task.values.reduce((sum,n) => sum + BigInt(n), 0n);
   if (task.kind === "words") return value === (task.text.trim() ? task.text.trim().split(/\s+/u).length : 0);
-  if (task.kind === "summary") return typeof value === "string" && value.length > 0 && value.length <= 1500;
+  if (task.kind === "summary") return typeof value === "string" && value.length <= 1500 && value.trim() === task.text.trim();
   const source = lines(task.text);
   return value.length > 0 && value.every(hit => source[hit.line - 1] === hit.quote);
 }
@@ -75,7 +75,7 @@ export const DEMO_PRESETS = Object.freeze({
 });
 
 export function getDemoPayload(id) {
-  const preset = DEMO_PRESETS[id];
+  const preset = Object.hasOwn(DEMO_PRESETS, id) ? DEMO_PRESETS[id] : null;
   if (!preset) throw new ValidationError("Unknown demo preset.");
   return {tasks: JSON.parse(JSON.stringify(preset.tasks))};
 }

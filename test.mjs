@@ -28,6 +28,15 @@ test("invalid queues and tasks fail before execution", async () => {
 test("model-enabled and model-free paths", async () => {
   const payload = {tasks:[{kind:"summary", text:"A release shipped."}]};
   await assert.rejects(run(payload), /model-enabled/);
-  assert.equal((await createRunner(async () => "Release shipped.")(payload)).results[0].accepted, true);
+  assert.equal((await createRunner(async () => "A release shipped.")(payload)).results[0].accepted, true);
   assert.equal((await createRunner(async () => "x".repeat(1501))(payload)).results[0].accepted, false);
+});
+
+test("any changed summary needs human review, even if plausible", async () => {
+  const task = {kind:"summary", text:"Maya owes $40 by Friday. Do not pay early."};
+  for (const output of [" ", "Maya owes $40.", "Maya owes $400 by Friday. Do not pay early.",
+    "Maya owes $40 by Friday. Pay early.", "Ben owes $40 by Friday.", "Maya owes $40 by Monday."]) {
+    const {results} = await createRunner(async () => output)({tasks:[task]});
+    assert.equal(results[0].accepted, false);
+  }
 });

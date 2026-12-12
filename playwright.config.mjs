@@ -13,6 +13,7 @@ export default defineConfig({
   use: {
     baseURL: BASE,
     headless: true,
+    launchOptions: {executablePath: process.env.CHROME_BIN || undefined},
     trace: 'off',
   },
   webServer: process.env.E2E_BASE_URL ? undefined : {

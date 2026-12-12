@@ -1,0 +1,175 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> multi-agent-langgraph-orchestrator@1.0.0 check
+> node --check graph.mjs && node --check server.mjs && node --check web/client.mjs && node --check hosting/worker.mjs
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> multi-agent-langgraph-orchestrator@1.0.0 build
+> node build.mjs
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> multi-agent-langgraph-orchestrator@1.0.0 build:hosting
+> node hosting/build.mjs
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> multi-agent-langgraph-orchestrator@1.0.0 test:all
+> node --test test.mjs worker.test.mjs integration.test.mjs
+
+✔ health and static/sample routes (510.25329ms)
+{"ts":"2026-12-12T21:28:06.236Z","level":"warn","method":"POST","path":"/api/run","status":400,"ms":1,"message":"Expected property name or '}' in JSON at position 1 (line 1 column 2)"}
+{"ts":"2026-12-12T21:28:06.238Z","level":"warn","method":"POST","path":"/api/run","status":400,"ms":1,"message":"Provide 1–100 tasks."}
+{"ts":"2026-12-12T21:28:06.241Z","level":"warn","method":"POST","path":"/api/run","status":413,"ms":1,"message":"Maximum payload is 64 KiB."}
+✔ POST /api/run validates content type, json, and payload (44.795504ms)
+{"ts":"2026-12-12T21:28:06.278Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":25}
+✔ POST /api/run executes, persists receipt, and GET receipt returns result (40.536597ms)
+{"ts":"2026-12-12T21:28:06.294Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":5}
+{"ts":"2026-12-12T21:28:06.299Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":4}
+{"ts":"2026-12-12T21:28:06.303Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":3}
+{"ts":"2026-12-12T21:28:06.307Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":3}
+{"ts":"2026-12-12T21:28:06.312Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":4}
+{"ts":"2026-12-12T21:28:06.315Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.319Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":3}
+{"ts":"2026-12-12T21:28:06.323Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":3}
+{"ts":"2026-12-12T21:28:06.327Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":3}
+{"ts":"2026-12-12T21:28:06.330Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.333Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.336Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.339Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":3}
+{"ts":"2026-12-12T21:28:06.342Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":3}
+{"ts":"2026-12-12T21:28:06.345Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":3}
+{"ts":"2026-12-12T21:28:06.348Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.351Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.354Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.357Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.360Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.363Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":3}
+{"ts":"2026-12-12T21:28:06.366Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.369Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.371Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.374Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.376Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":1}
+{"ts":"2026-12-12T21:28:06.379Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.382Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.386Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":3}
+{"ts":"2026-12-12T21:28:06.389Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":3}
+{"ts":"2026-12-12T21:28:06.393Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":3}
+{"ts":"2026-12-12T21:28:06.396Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":3}
+{"ts":"2026-12-12T21:28:06.399Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":3}
+{"ts":"2026-12-12T21:28:06.402Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":3}
+{"ts":"2026-12-12T21:28:06.405Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":3}
+{"ts":"2026-12-12T21:28:06.408Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":3}
+{"ts":"2026-12-12T21:28:06.411Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.414Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":3}
+{"ts":"2026-12-12T21:28:06.417Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.420Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.423Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.426Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.428Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.431Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.433Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.436Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.439Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.441Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.444Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.446Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.449Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.452Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.454Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.457Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.460Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":3}
+{"ts":"2026-12-12T21:28:06.462Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.465Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.467Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.469Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":1}
+{"ts":"2026-12-12T21:28:06.472Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.475Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":3}
+{"ts":"2026-12-12T21:28:06.477Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.480Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.483Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.488Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.490Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.492Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":1}
+{"ts":"2026-12-12T21:28:06.495Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.497Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.499Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.501Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.504Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.507Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":3}
+{"ts":"2026-12-12T21:28:06.509Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.511Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.513Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.515Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.518Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":3}
+{"ts":"2026-12-12T21:28:06.520Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.522Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.524Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.526Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.528Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":1}
+{"ts":"2026-12-12T21:28:06.530Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.532Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":1}
+{"ts":"2026-12-12T21:28:06.534Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":1}
+{"ts":"2026-12-12T21:28:06.536Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":1}
+{"ts":"2026-12-12T21:28:06.538Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":1}
+{"ts":"2026-12-12T21:28:06.540Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":1}
+{"ts":"2026-12-12T21:28:06.543Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.545Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.547Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.549Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":1}
+{"ts":"2026-12-12T21:28:06.551Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":1}
+{"ts":"2026-12-12T21:28:06.553Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":1}
+{"ts":"2026-12-12T21:28:06.555Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":1}
+{"ts":"2026-12-12T21:28:06.557Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":1}
+{"ts":"2026-12-12T21:28:06.559Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":1}
+{"ts":"2026-12-12T21:28:06.561Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":1}
+{"ts":"2026-12-12T21:28:06.563Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":1}
+{"ts":"2026-12-12T21:28:06.566Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.569Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.571Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.573Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.575Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+✔ retains only latest 100 runs (294.592308ms)
+{"ts":"2026-12-12T21:28:06.589Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":4}
+✔ API key auth protects /api/run when configured (12.360306ms)
+{"ts":"2026-12-12T21:28:06.600Z","level":"warn","method":"POST","path":"/api/demo/run","status":400,"ms":1,"message":"Unknown demo preset."}
+✔ public demo endpoint runs isolated presets without auth and enforces quota (11.293189ms)
+{"ts":"2026-12-12T21:28:06.605Z","level":"warn","method":"POST","path":"/api/demo/run","status":413,"ms":0,"message":"Demo payload is too large."}
+✔ public demo rejects oversized payload (4.942938ms)
+{"ts":"2026-12-12T21:28:06.612Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":3}
+{"ts":"2026-12-12T21:28:06.615Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+✔ rate limit returns 429 (12.003679ms)
+{"ts":"2026-12-12T21:28:06.626Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+{"ts":"2026-12-12T21:28:06.629Z","level":"info","method":"POST","path":"/api/run","status":200,"ms":2}
+✔ rate limit enforces under concurrent requests (13.876281ms)
+✔ public deployment mode requires API key (5.072344ms)
+✔ preserves the original two-task API fixture (25.664786ms)
+✔ retrieves exact source lines and sends missing evidence to review (6.031019ms)
+✔ full 100-task queue completes (131.41776ms)
+✔ invalid queues and tasks fail before execution (0.998384ms)
+✔ model-enabled and model-free paths (7.057555ms)
+✔ any changed summary needs human review, even if plausible (11.740453ms)
+✔ hosted worker build is importable and serves core routes (385.821505ms)
+✔ hosted public UI posts preset only and never forwards the private key (228.289433ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1048.40813
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+  ✓  1 [chromium] › e2e/app.spec.mjs:3:1 › home page loads and runs sample workflow (330ms)
+  ✓  2 [mobile] › e2e/app.spec.mjs:3:1 › home page loads and runs sample workflow (343ms)
+  ✓  3 [chromium] › e2e/app.spec.mjs:13:1 › private mode requires key for protected server (317ms)
+  ✓  4 [mobile] › e2e/app.spec.mjs:13:1 › private mode requires key for protected server (297ms)
+  ✓  5 [chromium] › e2e/app.spec.mjs:25:1 › mobile layout renders controls without horizontal overflow (154ms)
+  ✓  6 [mobile] › e2e/app.spec.mjs:25:1 › mobile layout renders controls without horizontal overflow (165ms)
+  ✓  7 [chromium] › e2e/app.spec.mjs:33:1 › invalid JSON shows error (197ms)
+  ✓  8 [mobile] › e2e/app.spec.mjs:33:1 › invalid JSON shows error (195ms)
+
+  8 passed (3.9s)
+{"node":"v24.24.0","runs":100,"warmups":10,"mean_ms":3.7118,"p50_ms":3.443,"p95_ms":6.7465,"min_ms":1.649,"max_ms":7.8919}
