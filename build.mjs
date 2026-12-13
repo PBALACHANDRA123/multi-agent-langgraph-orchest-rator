@@ -7,3 +7,4 @@ await mkdir("dist/relay",{recursive:true});
 await copyFile("web/browser.html","dist/relay/index.html");
 await copyFile("web/style.css","dist/relay/style.css");
 await build({entryPoints:["web/browser.mjs"],bundle:true,minify:true,format:"esm",platform:"browser",outfile:"dist/relay/app.js",legalComments:"eof"});
+for(const file of ["chat.html","chat.mjs","model.mjs"])await copyFile("web/"+file,"dist/relay/"+file);

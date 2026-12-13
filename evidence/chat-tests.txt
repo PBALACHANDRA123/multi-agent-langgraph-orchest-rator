@@ -1,0 +1,45 @@
+✔ health and static/sample routes (437.830575ms)
+✔ POST /api/run validates content type, json, and payload (33.128587ms)
+✔ POST /api/run executes, persists receipt, and GET receipt returns result (64.885851ms)
+✔ retains only latest 100 runs (345.125178ms)
+✔ API key auth protects /api/run when configured (11.357964ms)
+✔ public demo endpoint runs isolated presets without auth and enforces quota (11.528802ms)
+✔ public demo rejects oversized payload (5.752442ms)
+✔ rate limit returns 429 (12.764141ms)
+✔ rate limit enforces under concurrent requests (14.94812ms)
+✔ public deployment mode requires API key (11.731527ms)
+✔ preserves the original two-task API fixture (40.094949ms)
+✔ retrieves exact source lines and sends missing evidence to review (9.819657ms)
+✔ full 100-task queue completes (173.350446ms)
+✔ invalid queues and tasks fail before execution (0.821828ms)
+✔ model-enabled and model-free paths (6.607641ms)
+✔ any changed summary needs human review, even if plausible (10.944471ms)
+✔ hosted worker build is importable and serves core routes (345.32535ms)
+✔ hosted public UI posts preset only and never forwards the private key (232.228649ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1035.563246
+  ✓   1 [chromium] › e2e/chat.spec.mjs:7:1 › file search quotes text without persisting it (340ms)
+  ✓   3 [mobile] › e2e/chat.spec.mjs:7:1 › file search quotes text without persisting it (349ms)
+  ✓   4 [mobile] › e2e/app.spec.mjs:3:1 › home page loads and runs sample workflow (394ms)
+  ✓   2 [chromium] › e2e/app.spec.mjs:3:1 › home page loads and runs sample workflow (418ms)
+  ✓   5 [chromium] › e2e/chat.spec.mjs:17:1 › streamed UI, opt-in persistence and deletion with a worker fixture (349ms)
+  ✓   8 [chromium] › e2e/app.spec.mjs:13:1 › private mode requires key for protected server (366ms)
+  ✓   7 [mobile] › e2e/app.spec.mjs:13:1 › private mode requires key for protected server (371ms)
+  ✓   6 [mobile] › e2e/chat.spec.mjs:17:1 › streamed UI, opt-in persistence and deletion with a worker fixture (443ms)
+  ✓   9 [chromium] › e2e/chat.spec.mjs:29:1 › stop a pending worker and allow retry (252ms)
+  ✓  10 [chromium] › e2e/app.spec.mjs:25:1 › mobile layout renders controls without horizontal overflow (195ms)
+  ✓  11 [mobile] › e2e/app.spec.mjs:25:1 › mobile layout renders controls without horizontal overflow (224ms)
+  ✓  12 [mobile] › e2e/chat.spec.mjs:29:1 › stop a pending worker and allow retry (275ms)
+  ✓  13 [chromium] › e2e/app.spec.mjs:33:1 › invalid JSON shows error (243ms)
+  ✓  14 [mobile] › e2e/app.spec.mjs:33:1 › invalid JSON shows error (239ms)
+  14 passed (3.3s)
+Generated locally · check the answer. You
+What is the capital of France?
+The capital of France is Paris.
+history cleared

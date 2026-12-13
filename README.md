@@ -125,3 +125,11 @@ Run on 2026-12-10 in this environment (Node v24.24.0, Linux aarch64):
 
 ## License
 MIT (`LICENSE`).
+
+## Browser chat
+
+[Open chat](https://pbalachandra123.github.io/relay/chat.html) or build with `npm ci && npm run build` and serve dist/ on localhost. The chat page is separate from the graph API. SmolLM2 135M Instruct Q4 runs in a web worker using Transformers.js. The first request downloads a large model. Responses stream for up to 96 generated tokens. Stop terminates the worker. Retry starts a new worker. The last two exchanges can be included in the next prompt.
+
+Optional history stores up to ten exchanges in plaintext localStorage on this origin until cleared. Other scripts on this origin can access this data. Use sample text only. TXT mode quotes matching lines, never passes the file to the model and skips history. Chat cannot run tools. This public browser preview has no authenticated cloud accounts.
+
+Run `node load.mjs` for 50 concurrent in-process clients with 100 deterministic workflows. This does not measure LLM service capacity. Playwright uses fixtures for worker tests. A separate manual Chromium smoke test using the downloaded model answered the capital-of-France prompt with Paris and restored and cleared the opted-in history.
