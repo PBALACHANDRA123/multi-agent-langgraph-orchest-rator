@@ -85,6 +85,11 @@ Open http://127.0.0.1:8000.
 | POST | `/api/demo/run` | none | Preset-only demo execution |
 | POST | `/api/run` | **key** | JSON `{tasks:[...]}` -> `{results,trace,receipt,requestId}` |
 | GET | `/api/runs/:uuid` | **key** | Saved run JSON, owner-only (401 without the key, 404 for another tenant's run) |
+| GET | `/projects` | none | Engineering API console (Worker only) |
+| GET | `/api/projects` | none | Catalog of the 14 project endpoints |
+| POST | `/api/projects/:id/run` | none | Project engine, sample-shaped JSON, 64 KiB, rate limited |
+| GET | `/api/session` | ChatGPT sign-in | `{signedIn}` for the saved-result panel |
+| GET/PUT/DELETE | `/api/saved/:project` | ChatGPT sign-in | One saved result per user per project (six projects) |
 
 Status codes: `400` invalid input/JSON, `401` unauthorized, `404` unknown route or unknown/foreign run, `405` wrong method, `413` body > 64 KiB, `415` wrong content type, `429` rate limited, `500` internal, `502` model provider failure, `503` database unavailable or public mode without a key.
 
@@ -108,6 +113,15 @@ See `.env.example`. Key vars:
 - **Shutdown:** `SIGTERM`/`SIGINT` stop accepting connections, drain in-flight requests (10s budget), then close the database.
 - **Observability:** `X-Request-Id` on every response, structured single-line JSON logs, and `GET /metrics` in Prometheus format.
 - **Runbook:** deploy, rollback, key rotation, alerts and incident steps are in [`docs/RUNBOOK.md`](docs/RUNBOOK.md).
+
+## Project console (hosted Worker)
+
+`/projects` is the engineering API console that the portfolio links to. It serves a catalog of 14 endpoints from `hosting/catalog.json`, one engine per project in `hosting/services.mjs`, and per-user saved results in `hosting/saved.mjs` keyed by the platform's authenticated user id (`oai-authenticated-user-id`) in the `saved_results` table.
+
+Twelve of the fourteen engines are verified byte-identical to the live deployment on their catalog samples (`node --test hosting.test.mjs` plus the sample comparison in the PR). Two are not:
+
+- `sales` runs an allowlisted SQL query against D1 sample rows, so it needs a real database.
+- `pcdoctor` needs `hosting/forest.json`, a 190 KB export of the Isolation Forest trained by `PCDoctor-AI-Diagnostics/app.py` (numpy 2.3.5, scikit-learn 1.8.0, `random_state=42`, `contamination=.03`, samples from `default_rng(1)`). The file could not be transferred out of the hosting project in this environment, so `hosting/forest.json` ships as an empty model and the endpoint answers `503 PC Doctor model is not installed on this deployment` instead of inventing a score. Regenerate it with that script and export `trees` as nested `[feature, threshold, left, right]` arrays with leaf path lengths, plus `scale` (average path length of the training sample) and `offset` (-0.5).
 
 ## Worker configuration
 The Worker health endpoint reported modelConfigured false. Its public preset API and the browser-only summary are separate. Private summaries require a configured provider.

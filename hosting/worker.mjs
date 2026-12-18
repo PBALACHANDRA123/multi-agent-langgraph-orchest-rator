@@ -1,4 +1,6 @@
+import {dispatch} from './routes.mjs';
 import {createRunner, ValidationError, getDemoPayload, DEMO_PRESETS} from '../graph.mjs';
+import catalog from './catalog.json' with {type:'json'};
 import html from '../web/index.html';
 import css from '../web/style.css';
 import js from './ui.client';
@@ -8,13 +10,14 @@ import {createMetrics} from '../lib/metrics.mjs';
 import {requestId, logEvent, SECURITY_HEADERS} from '../lib/request.mjs';
 
 const VERSION = '1.1.0';
+const PROJECT_COUNT = Object.keys(catalog).length;
 const assets = new Map([['/', [html, 'text/html']], ['/app.js', ['const presets=' + JSON.stringify(DEMO_PRESETS) + ';\n' + js, 'text/javascript']], ['/style.css', [css, 'text/css']]]);
 const DEMO_IDS = new Set(Object.keys(DEMO_PRESETS));
 const metrics = createMetrics();
 const hits = new Map();
 const demoHits = new Map();
 
-const json = (value, status = 200, headers = {}) => Response.json(value, {status, headers: {...SECURITY_HEADERS, ...headers}});
+const json = (value, status = 200) => Response.json(value, {status, headers: SECURITY_HEADERS});
 
 function rateLimit(ip, limit, windowMs, map = hits) {
   const now = Date.now();
@@ -122,17 +125,33 @@ function ensureSchema(env) {
   let ready = schemaReady.get(db);
   if (ready) return ready;
   ready = (async () => {
-    await db.prepare('CREATE TABLE IF NOT EXISTS runs (id INTEGER PRIMARY KEY AUTOINCREMENT, receipt TEXT NOT NULL UNIQUE, result TEXT NOT NULL, owner TEXT NOT NULL DEFAULT \'default\', created_at TEXT NOT NULL DEFAULT (strftime(\'%Y-%m-%dT%H:%M:%fZ\',\'now\')))').run();
+    await db.prepare("CREATE TABLE IF NOT EXISTS runs (id INTEGER PRIMARY KEY AUTOINCREMENT, receipt TEXT NOT NULL UNIQUE, result TEXT NOT NULL, owner TEXT NOT NULL DEFAULT 'default', created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')))").run();
     const columns = await db.prepare("SELECT name FROM pragma_table_info('runs')").all();
     const names = (columns?.results || []).map(row => row.name);
     if (names.length && !names.includes('owner')) {
       await db.prepare("ALTER TABLE runs ADD COLUMN owner TEXT NOT NULL DEFAULT 'default'").run();
     }
     await db.prepare('CREATE INDEX IF NOT EXISTS runs_owner_id ON runs(owner, id)').run();
+    await db.prepare('CREATE TABLE IF NOT EXISTS saved_results (owner_id TEXT NOT NULL, project TEXT NOT NULL, result TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (owner_id,project))').run();
   })();
   schemaReady.set(db, ready);
   ready.catch(() => schemaReady.delete(db));
   return ready;
+}
+
+function routeLabel(pathname, method) {
+  if (pathname === '/health') return 'GET /health';
+  if (pathname === '/metrics') return 'GET /metrics';
+  if (pathname === '/sample.json') return 'GET /sample.json';
+  if (assets.has(pathname)) return 'GET asset';
+  if (pathname === '/api/demo/presets') return 'GET /api/demo/presets';
+  if (pathname === '/api/demo/run') return 'POST /api/demo/run';
+  if (pathname === '/api/run') return 'POST /api/run';
+  if (/^\/api\/runs\/[a-f0-9-]{36}$/.test(pathname)) return 'GET /api/runs/:id';
+  if (pathname === '/api/session' || pathname.startsWith('/api/saved/')) return 'GET /api/saved';
+  if (pathname === '/api/projects') return 'GET /api/projects';
+  if (/^\/(api\/)?projects(\/[a-z]+)?(\/(run|health))?\/?$/.test(pathname)) return `projects ${method}`;
+  return 'unmatched';
 }
 
 export default {
@@ -142,15 +161,7 @@ export default {
     const rid = requestId(request.headers.get('x-request-id'));
     const tenants = parseTenants(env);
     const mode = authMode(env, tenants);
-    const route = pathname === '/health' ? 'GET /health'
-      : pathname === '/metrics' ? 'GET /metrics'
-      : pathname === '/api/demo/run' ? 'POST /api/demo/run'
-      : pathname === '/api/run' ? 'POST /api/run'
-      : /^\/api\/runs\/[a-f0-9-]{36}$/.test(pathname) ? 'GET /api/runs/:id'
-      : assets.has(pathname) ? 'GET asset'
-      : pathname === '/sample.json' ? 'GET /sample.json'
-      : pathname === '/api/demo/presets' ? 'GET /api/demo/presets'
-      : 'unmatched';
+    const route = routeLabel(pathname, request.method);
     const withId = response => {
       const headers = new Headers(response.headers);
       headers.set('X-Request-Id', rid);
@@ -163,7 +174,7 @@ export default {
     let status = 200;
 
     try {
-      const response = await handle({request, env, pathname, rid, tenants, mode, route, fail, setStatus: value => { status = value; }});
+      const response = await handle({request, env, pathname, rid, tenants, mode, route, fail});
       status = response.status;
       return withId(response);
     } catch (error) {
@@ -179,7 +190,11 @@ export default {
   }
 };
 
-async function handle({request, env, pathname, rid, tenants, mode, route, fail, setStatus}) {
+async function handle({request, env, pathname, rid, tenants, mode, route, fail}) {
+  // Project consoles, catalog and per-user saved results.
+  const projectResponse = await dispatch(pathname, request, env, json, SECURITY_HEADERS, readPayload, rateLimit);
+  if (projectResponse) return projectResponse;
+
   if (request.method === 'GET') {
     if (assets.has(pathname)) {
       const [body, type] = assets.get(pathname);
@@ -190,27 +205,26 @@ async function handle({request, env, pathname, rid, tenants, mode, route, fail, 
 
     if (pathname === '/health') {
       let dbOk = true;
-      let dbLatencyMs = 0;
       const startedAt = performance.now();
       try {
         await env.DB.prepare('SELECT 1 AS ok').first();
       } catch {
         dbOk = false;
       }
-      dbLatencyMs = Math.round((performance.now() - startedAt) * 100) / 100;
-      setStatus(dbOk ? 200 : 503);
-      return json({
+      const body = {
         ok: dbOk,
         runtime: 'worker',
         version: VERSION,
+        projectCount: PROJECT_COUNT,
         modelConfigured: Boolean(env.MODEL_NAME && env.MODEL_BASE_URL),
         db: dbOk,
-        dbLatencyMs,
+        dbLatencyMs: Math.round((performance.now() - startedAt) * 100) / 100,
         authRequired: mode === 'key',
         authMode: mode,
         publicMode: mode === 'closed',
         demo: {enabled: true, authRequired: false}
-      }, dbOk ? 200 : 503);
+      };
+      return json(body, dbOk ? 200 : 503);
     }
 
     if (pathname === '/metrics') {
@@ -306,6 +320,7 @@ async function handle({request, env, pathname, rid, tenants, mode, route, fail, 
   try {
     const payload = await readPayload(request);
     const needsModel = payload?.tasks?.some?.(task => task?.kind === 'summary');
+    if (needsModel && mode !== 'key') return json({error: 'Authorized model access required.', requestId: rid}, 403);
     if (needsModel && !(env.MODEL_NAME && env.MODEL_BASE_URL)) return json({error: 'Summary requires a configured model provider.', requestId: rid}, 400);
     const maxOutputTokens = Math.min(Number(env.MODEL_MAX_OUTPUT_TOKENS || 120), 120);
     const maxInputChars = Math.min(Number(env.MODEL_MAX_INPUT_CHARS || 2000), 2000);

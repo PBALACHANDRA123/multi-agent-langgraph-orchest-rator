@@ -44,9 +44,9 @@ test("migrations create the tenancy schema and are idempotent", () => {
   const path = join(dir, "runs.sqlite3");
   try {
     const db = new DatabaseSync(path);
-    assert.deepEqual(pendingMigrations(db).length, 2);
+    assert.deepEqual(pendingMigrations(db).length, 3);
     const first = migrate(db);
-    assert.deepEqual(first, ["0000_runs.sql", "0001_runs_owner.sql"]);
+    assert.deepEqual(first, ["0000_runs.sql", "0001_runs_owner.sql", "0002_saved_results.sql"]);
     assert.deepEqual(migrate(db), []);
     assert.deepEqual(pendingMigrations(db), []);
     assert.ok(tableColumns(db, "runs").includes("owner"));
@@ -63,7 +63,7 @@ test("a database created before migration tracking is adopted, not rebuilt", () 
     const db = new DatabaseSync(path);
     db.exec("CREATE TABLE runs (id INTEGER PRIMARY KEY AUTOINCREMENT, receipt TEXT NOT NULL UNIQUE, result TEXT NOT NULL)");
     db.prepare("INSERT INTO runs(receipt,result) VALUES (?,?)").run("legacy-receipt", "{\"results\":[]}");
-    assert.deepEqual(migrate(db), ["0001_runs_owner.sql"]);
+    assert.deepEqual(migrate(db), ["0001_runs_owner.sql", "0002_saved_results.sql"]);
     assert.ok(tableColumns(db, "runs").includes("owner"));
     const row = db.prepare("SELECT owner FROM runs WHERE receipt=?").get("legacy-receipt");
     assert.equal(row.owner, "default");

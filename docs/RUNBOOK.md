@@ -78,6 +78,12 @@ Rotation:
 2. Move callers to the new key.
 3. Remove the old key and restart.
 
+## 4b. Project console data
+
+- `saved_results(owner_id, project, result, updated_at)` holds one row per user per project for the six projects that offer saving. It is keyed by the platform's authenticated user id, so a user only ever reads their own row.
+- `runs` holds Relay receipts with an `owner` column; reads are tenant-scoped.
+- `hosting/forest.json` is the PC Doctor model. An empty `trees` array means the endpoint returns 503 by design; regenerate it with `PCDoctor-AI-Diagnostics/app.py` and the export described in the README.
+
 ## 5. Health, metrics, logs
 
 | Endpoint | Purpose |
