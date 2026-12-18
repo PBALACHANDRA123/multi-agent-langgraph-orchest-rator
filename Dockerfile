@@ -6,6 +6,14 @@ COPY . .
 RUN npm test && npm run build && npm run build:hosting && npm prune --omit=dev
 
 FROM node:24-bookworm-slim
+# Apply Debian security updates published after the base image was built, and drop
+# npm/corepack from the runtime image: they are build-time tools, and npm's bundled
+# dependencies (tar, etc.) would otherwise ship inside the container.
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/* \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+ && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /usr/local/bin/pnpm /usr/local/bin/pnpx
 WORKDIR /app
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0
