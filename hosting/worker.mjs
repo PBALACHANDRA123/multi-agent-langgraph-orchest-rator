@@ -244,6 +244,8 @@ async function handle({request, env, pathname, rid, tenants, mode, route, fail})
         return fail(503, 'API key required in public mode.');
       }
       const receipt = pathname.split('/').pop();
+      // A deployment that has never written a run still has to answer reads.
+      await ensureSchema(env);
       const record = await env.DB.prepare('SELECT result, owner FROM runs WHERE receipt=?').bind(receipt).first();
       if (!record || (record.owner || DEFAULT_TENANT) !== owner) return json({error: 'Run expired or unknown.', requestId: rid}, 404);
       return json(JSON.parse(record.result));
