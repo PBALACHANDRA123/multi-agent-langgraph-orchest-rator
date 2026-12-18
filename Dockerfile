@@ -1,11 +1,11 @@
-FROM node:24-bookworm-slim AS build
+FROM node:25-bookworm-slim AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
 RUN npm test && npm run build && npm run build:hosting && npm prune --omit=dev
 
-FROM node:24-bookworm-slim
+FROM node:25-bookworm-slim
 # Apply Debian security updates published after the base image was built, and drop
 # npm/corepack from the runtime image: they are build-time tools, and npm's bundled
 # dependencies (tar, etc.) would otherwise ship inside the container.
