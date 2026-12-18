@@ -1,0 +1,1 @@
+{"trees":[],"scale":1,"offset":-0.5,"note":"Model not installed: regenerate with the PCDoctor-AI-Diagnostics app.py (numpy 2.3.5, scikit-learn 1.8.0) and export trees as [feature,threshold,left,right] with leaf path lengths."}

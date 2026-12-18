@@ -1,0 +1,88 @@
+const $=id=>document.getElementById(id);
+const menu=$('project'),input=$('input'),statusEl=$('state'),output=$('output'),run=$('run');
+let catalog,current=null,generation=0;
+const personalProjects=new Set(['relay','fraudscape','navigation','localmind','docuextract','pcdoctor']);
+function resetResult(){
+ current=null;
+ $('save').disabled=true;
+}
+async function session(id){
+ const ticket=++generation;
+ $('personal').hidden=true;
+ $('saved').hidden=true;
+ $('saved').textContent=$('message').textContent='';
+ resetResult();
+ if(!personalProjects.has(id))return;
+ try{
+  const response=await fetch('/api/session',{cache:'no-store'});
+  if(!response.ok)return;
+  const {signedIn}=await response.json();
+  if(ticket!==generation)return;
+  $('account').href=(signedIn?'/signout-with-chatgpt':'/signin-with-chatgpt')+'?return_to='+encodeURIComponent('/projects/'+id);
+  $('account').textContent=signedIn?'Sign out':'Sign in with ChatGPT';
+  $('privacy').textContent=signedIn?'Save replaces your previous result on this account. It may include source excerpts. Use sample data only. Results remain until replaced or deleted.':'Sign in to keep one result per project. Public samples work without signing in.';
+  $('controls').hidden=!signedIn;$('personal').hidden=false;
+ }catch{}
+}
+async function change(method){
+ if(method==='PUT'&&!current)return;
+ if(method==='DELETE'&&!confirm('Delete the saved result for this project?'))return;
+ const ticket=generation;
+ $('message').textContent='Working…';$('saved').hidden=true;
+ for(const b of $('controls').querySelectorAll('button'))b.disabled=true;
+ try{
+  const res=await fetch('/api/saved/'+menu.value,{method,headers:{'Content-Type':'application/json','X-Result-Action':'save-or-clear'},body:method==='PUT'?JSON.stringify({result:current}):undefined,signal:AbortSignal.timeout(12000)});
+  const data=await res.json();
+  if(ticket!==generation)return;
+  if(!res.ok){$('message').textContent=data.error||'Unable to update.';return}
+  $('saved').textContent='';
+  $('message').textContent=method==='DELETE'?'Deleted.':method==='PUT'?'Saved to this account.':data.result?'Saved '+new Date(data.updatedAt).toLocaleString():'No saved result.';
+  if(method==='GET'&&data.result){$('saved').textContent=JSON.stringify(data.result,null,2);$('saved').hidden=false}
+ }catch{if(ticket===generation)$('message').textContent='Could not confirm the result. Check saved data before retrying.'}
+ finally{if(ticket===generation){$('save').disabled=!current;$('read').disabled=$('remove').disabled=false}}
+}
+$('save').onclick=()=>change('PUT');
+$('read').onclick=()=>change('GET');
+$('remove').onclick=()=>change('DELETE');
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+function load(){
+ const id=menu.value,item=catalog[id];
+ session(id);$("read").disabled=$("remove").disabled=false;
+ $('title').textContent=item.title;
+ $('summary').textContent=item.summary;
+ $('repo').href='https://github.com/PBALACHANDRA123/'+item.repo;
+ $('demo').href='https://pbalachandra123.github.io/'+(id==='relay'?'relay/':id==='navigation'?'chennai/':'demos.html?project='+item.repo);
+ $('path').textContent='/api/projects/'+id+'/run';
+ input.value=JSON.stringify(item.sample,null,2);
+ statusEl.textContent='Ready';
+ output.textContent='Run the sample to see the response.';
+ history.replaceState(null,'','/projects/'+id);
+ $('copy').textContent='Copy URL';
+ run.disabled=false;
+}
+menu.onchange=load;
+$('reset').onclick=load;
+$('copy').onclick=async()=>{
+ const url=location.origin+$('path').textContent;
+ try{await navigator.clipboard.writeText(url);$('copy').textContent='Copied'}catch{output.textContent=url}
+};
+run.onclick=async()=>{
+ menu.disabled=run.disabled=$('reset').disabled=input.disabled=true;
+ resetResult();statusEl.textContent='Running…';output.textContent='';
+ try{
+  JSON.parse(input.value);
+  const start=performance.now();
+  const res=await fetch($('path').textContent,{method:'POST',body:input.value,headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(25000)});
+  const data=await res.json();
+  statusEl.textContent='HTTP '+res.status+' · '+Math.round(performance.now()-start)+' ms';
+  output.textContent=JSON.stringify(data,null,2);
+  if(res.ok){current=data;$("save").disabled=false}
+ }catch(e){statusEl.textContent='Request failed';output.textContent=e.message}
+ finally{menu.disabled=run.disabled=$('reset').disabled=input.disabled=false;if(innerWidth<730)output.scrollIntoView({block:'center'})}
+};
+fetch('/api/projects').then(r=>r.json()).then(items=>{
+ catalog=items;
+ for(const [id,item] of Object.entries(items))menu.add(new Option(item.title,id));
+ const id=location.pathname.split('/')[2];
+ menu.value=Object.hasOwn(items,id)?id:'relay';load();
+}).catch(()=>{statusEl.textContent='Catalog unavailable. Reload to retry.'});

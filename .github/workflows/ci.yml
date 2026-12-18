@@ -14,7 +14,9 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
+      - run: node --test hosting.test.mjs
       - run: node --test integration.test.mjs
+      - run: node --test server.test.mjs
       - run: npm run build
       - run: npm run build:hosting
       - run: npm audit --omit=dev --audit-level=high
@@ -23,15 +25,43 @@ jobs:
         run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - run: docker build -t relay .
+      - name: Scan container image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: relay
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
       - name: Container smoke test
         run: |
           docker run -d --name relay -p 127.0.0.1:8000:8000 relay
           trap 'docker logs relay || true; docker rm -f relay || true' EXIT
-          curl -fsS --retry 10 --retry-all-errors http://localhost:8000/health | jq -e '.ok==true'
+          curl -fsS --retry 20 --retry-delay 1 --retry-all-errors http://localhost:8000/health | jq -e '.ok==true and .db==true'
           RUN_JSON=$(curl -fsS -H 'Content-Type: application/json' --data-binary @public/sample.json http://localhost:8000/api/run)
           echo "$RUN_JSON" | jq -e '.receipt|startswith("/api/runs/")'
-          echo "$RUN_JSON" | jq 'del(.receipt)' | jq -S . > /tmp/actual
+          echo "$RUN_JSON" | jq 'del(.receipt,.requestId)' | jq -S . > /tmp/actual
           jq -S . expected.json | diff - /tmp/actual
           RECEIPT=$(echo "$RUN_JSON" | jq -r '.receipt')
           curl -fsS "http://localhost:8000${RECEIPT}" | jq -S . > /tmp/saved
           diff /tmp/actual /tmp/saved
+      - name: Container auth and read-path checks
+        run: |
+          docker run -d --name relay-auth -p 127.0.0.1:8010:8000 -e API_KEY=ci-container-key-0123456789 -e AUTO_MIGRATE=1 relay
+          trap 'docker logs relay-auth || true; docker rm -f relay-auth || true' EXIT
+          curl -fsS --retry 10 --retry-all-errors http://localhost:8010/health | jq -e '.ok==true and .authRequired==true'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' --data-binary @public/sample.json http://localhost:8010/api/run)" = "401"
+          RECEIPT=$(curl -fsS -H 'Content-Type: application/json' -H 'Authorization: Bearer ci-container-key-0123456789' --data-binary @public/sample.json http://localhost:8010/api/run | jq -r '.receipt')
+          test "$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:8010${RECEIPT}")" = "401"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer ci-container-key-0123456789' "http://localhost:8010${RECEIPT}")" = "200"
+          curl -fsS -H 'Authorization: Bearer ci-container-key-0123456789' http://localhost:8010/metrics | grep -q 'relay_http_requests_total'
+      - name: Container load test
+        run: |
+          docker run -d --name relay-load -p 127.0.0.1:8020:8000 \
+            -e API_KEY=ci-load-key-0123456789 -e RATE_LIMIT=100000 -e AUTO_MIGRATE=1 relay
+          trap 'docker logs relay-load || true; docker rm -f relay-load || true' EXIT
+          curl -fsS --retry 10 --retry-all-errors http://localhost:8020/health | jq -e '.ok==true and .db==true'
+          LOAD_BASE_URL=http://127.0.0.1:8020 \
+          LOAD_API_KEY=ci-load-key-0123456789 \
+          LOAD_REQUESTS=300 LOAD_CONCURRENCY=12 LOAD_MAX_P95_MS=500 \
+            node loadtest/load.mjs

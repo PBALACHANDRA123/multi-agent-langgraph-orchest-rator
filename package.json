@@ -1,8 +1,8 @@
 {
   "name": "multi-agent-langgraph-orchestrator",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "scripts": {
-    "test": "node --test test.mjs worker.test.mjs",
+    "test": "node --test test.mjs worker.test.mjs hosting.test.mjs",
     "test:integration": "node --test integration.test.mjs",
     "build": "node build.mjs",
     "build:hosting": "node hosting/build.mjs",
@@ -10,7 +10,10 @@
     "bench": "node bench.mjs",
     "check": "node --check graph.mjs && node --check server.mjs && node --check web/client.mjs && node --check hosting/worker.mjs",
     "test:e2e": "playwright test",
-    "test:all": "node --test test.mjs worker.test.mjs integration.test.mjs"
+    "test:all": "node --test test.mjs worker.test.mjs hosting.test.mjs integration.test.mjs server.test.mjs",
+    "test:server": "node --test server.test.mjs",
+    "migrate": "node migrate.mjs",
+    "loadtest": "node loadtest/load.mjs"
   },
   "keywords": [],
   "author": "",

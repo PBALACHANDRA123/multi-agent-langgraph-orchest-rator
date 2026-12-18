@@ -66,6 +66,8 @@ npm ci
 npm run check
 npm test
 node --test integration.test.mjs
+node --test server.test.mjs
+npm run migrate        # or AUTO_MIGRATE=1
 npm run build
 npm start
 ```
@@ -74,23 +76,52 @@ Open http://127.0.0.1:8000.
 
 ## API
 
-| Method | Path | Notes |
-|---|---|---|
-| GET | `/health` | `{ok,runtime,modelConfigured,db,authRequired,publicMode}` |
-| GET | `/sample.json` | Sample payload |
-| POST | `/api/run` | JSON `{tasks:[...]}` -> `{results,trace,receipt}` |
-| GET | `/api/runs/:uuid` | Saved run JSON (404 if unknown/expired) |
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| GET | `/health` | none | `{ok,runtime,version,db,dbLatencyMs,authRequired,authMode,demo}`; `503` when the database check fails |
+| GET | `/metrics` | key when configured | Prometheus text: request counters, duration histogram, runs, auth failures, rate limits |
+| GET | `/sample.json` | none | Sample payload |
+| GET | `/api/demo/presets` | none | Demo preset list |
+| POST | `/api/demo/run` | none | Preset-only demo execution |
+| POST | `/api/run` | **key** | JSON `{tasks:[...]}` -> `{results,trace,receipt,requestId}` |
+| GET | `/api/runs/:uuid` | **key** | Saved run JSON, owner-only (401 without the key, 404 for another tenant's run) |
+| GET | `/projects` | none | Engineering API console (Worker only) |
+| GET | `/api/projects` | none | Catalog of the 14 project endpoints |
+| POST | `/api/projects/:id/run` | none | Project engine, sample-shaped JSON, 64 KiB, rate limited |
+| GET | `/api/session` | ChatGPT sign-in | `{signedIn}` for the saved-result panel |
+| GET/PUT/DELETE | `/api/saved/:project` | ChatGPT sign-in | One saved result per user per project (six projects) |
 
-Status codes: `400` invalid input/JSON, `401` unauthorized (`API_KEY` set), `405` wrong method, `413` body > 64 KiB, `415` wrong content type, `429` rate limited, `500` internal, `502` model provider failure.
+Status codes: `400` invalid input/JSON, `401` unauthorized, `404` unknown route or unknown/foreign run, `405` wrong method, `413` body > 64 KiB, `415` wrong content type, `429` rate limited, `500` internal, `502` model provider failure, `503` database unavailable or public mode without a key.
+
+Every response carries `X-Request-Id` (an inbound value is kept when it is 8-128 safe characters). Error bodies include `requestId`.
 
 Limits: 1–100 tasks, 64 KiB body, sum up to 1000 integers (`-1000000..1000000`), text <= 10000 chars, evidence query <= 240 chars.
 
 ## Configuration
 See `.env.example`. Key vars:
-- `HOST` / `PORT` / `APP_DB` (SQLite path; retains latest 100 runs)
-- `API_KEY` (bearer auth for `POST /api/run`; required when `PUBLIC_MODE=true`)
-- `RATE_LIMIT` / `RATE_WINDOW_MS` (per-process in-memory limiter)
+- `HOST` / `PORT` / `APP_DB` (SQLite path; retains the latest `MAX_RUNS_PER_TENANT` runs per tenant)
+- `API_KEY` (+ optional `API_KEY_TENANT`) or `API_KEYS` (JSON `{"<key>":"<tenant>"}`) - bearer auth for `POST /api/run` and `GET /api/runs/:id`; required when `PUBLIC_MODE=true`
+- `MAX_RUNS_PER_TENANT` (default 100; pruning is per tenant)
+- `AUTO_MIGRATE` (default off; the container runs `node migrate.mjs` before starting)
+- `RATE_LIMIT` / `RATE_WINDOW_MS` (per-process in-memory limiter, keyed per tenant and IP)
 - `MODEL_BASE_URL`, `MODEL_NAME`, `MODEL_API_KEY` or `FREELLMAPI_API_KEY` (OpenAI-compatible summary endpoint). Credentials must stay in env; never commit them.
+
+## Production operations
+
+- **Auth and tenancy:** with a key configured, both execution and the read path require it. A run is visible only to the tenant that created it; another tenant gets `404`, so receipts cannot be probed. Keys are compared in constant time and must be at least 16 characters.
+- **Migrations:** `drizzle/*.sql` applied by `npm run migrate` (Node) or `npx wrangler d1 migrations apply relay-db --remote` (D1). The server refuses to start on a pending schema instead of altering tables at boot.
+- **Shutdown:** `SIGTERM`/`SIGINT` stop accepting connections, drain in-flight requests (10s budget), then close the database.
+- **Observability:** `X-Request-Id` on every response, structured single-line JSON logs, and `GET /metrics` in Prometheus format.
+- **Runbook:** deploy, rollback, key rotation, alerts and incident steps are in [`docs/RUNBOOK.md`](docs/RUNBOOK.md).
+
+## Project console (hosted Worker)
+
+`/projects` is the engineering API console that the portfolio links to. It serves a catalog of 14 endpoints from `hosting/catalog.json`, one engine per project in `hosting/services.mjs`, and per-user saved results in `hosting/saved.mjs` keyed by the platform's authenticated user id (`oai-authenticated-user-id`) in the `saved_results` table.
+
+Twelve of the fourteen engines are verified byte-identical to the live deployment on their catalog samples (`node --test hosting.test.mjs` plus the sample comparison in the PR). Two are not:
+
+- `sales` runs an allowlisted SQL query against D1 sample rows, so it needs a real database.
+- `pcdoctor` needs `hosting/forest.json`, a 190 KB export of the Isolation Forest trained by `PCDoctor-AI-Diagnostics/app.py` (numpy 2.3.5, scikit-learn 1.8.0, `random_state=42`, `contamination=.03`, samples from `default_rng(1)`). The file could not be transferred out of the hosting project in this environment, so `hosting/forest.json` ships as an empty model and the endpoint answers `503 PC Doctor model is not installed on this deployment` instead of inventing a score. Regenerate it with that script and export `trees` as nested `[feature, threshold, left, right]` arrays with leaf path lengths, plus `scale` (average path length of the training sample) and `offset` (-0.5).
 
 ## Worker configuration
 The Worker health endpoint reported modelConfigured false. Its public preset API and the browser-only summary are separate. Private summaries require a configured provider.
@@ -111,7 +142,8 @@ Run on 2026-12-10 in this environment (Node v24.24.0, Linux aarch64):
 
 ## Docker / CI
 - Dockerfile: Node 24 multi-stage, non-root, `/data` volume, healthcheck. **Not executed locally** (Docker unavailable in this environment).
-- CI (`.github/workflows/ci.yml`) runs checks, unit/integration tests, builds, npm audit, benchmark, Playwright install+E2E, Docker build and container smoke test (including receipt retrieval).
+- CI (`.github/workflows/ci.yml`) runs checks, unit/integration/server tests, builds, npm audit, benchmark, Playwright install+E2E, Docker build, a Trivy image scan (CRITICAL/HIGH, fails the build), container smoke tests (receipt retrieval, read-path auth, metrics) and an HTTP load test with p95 and error-rate thresholds (`loadtest/load.mjs`).
+- Supply chain: Dependabot (`.github/dependabot.yml`) for npm, GitHub Actions and Docker, plus CodeQL (`security-extended`) on every push, PR and weekly.
 
 ## Cloudflare Worker / D1 (deployed)
 - Worker source: `hosting/worker.mjs`; build: `npm run build:hosting` (PASS). D1 schema: `drizzle/0000_runs.sql`; binding config: `.openai/hosting.json`. Worker unit/build smoke: `worker.test.mjs` PASS.
