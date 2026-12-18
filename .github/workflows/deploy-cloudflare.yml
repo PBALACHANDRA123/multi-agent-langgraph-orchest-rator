@@ -1,0 +1,39 @@
+name: Deploy to Cloudflare
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CLOUDFLARE_ACCOUNT_ID: 7548c37fe9de2ad4891f6b8e47ac438d
+
+jobs:
+  deploy:
+    name: Worker and D1
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - name: Build the browser assets and the Worker bundle
+        run: node build.mjs && node hosting/build.mjs
+      # The D1 schema is already applied to relay-db. The drizzle migrations use
+      # ALTER TABLE, so they are not re-run here; apply new ones with
+      # npx wrangler d1 execute relay-db --remote --file drizzle/<file>.sql
+      - name: Deploy the Worker
+        run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

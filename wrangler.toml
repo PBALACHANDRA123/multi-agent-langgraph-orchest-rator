@@ -7,7 +7,7 @@ preview_urls = false
 [[d1_databases]]
 binding = "DB"
 database_name = "relay-db"
-database_id = "d4f8b8d1-f8f1-466b-a4bd-7eb1932d58fc"
+database_id = "979d8515-89bc-45aa-9f20-d6947df6cd4f"
 migrations_dir = "drizzle"
 
 [vars]
