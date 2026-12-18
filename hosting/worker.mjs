@@ -162,10 +162,11 @@ export default {
     const tenants = parseTenants(env);
     const mode = authMode(env, tenants);
     const route = routeLabel(pathname, request.method);
+    const isHead = request.method === 'HEAD';
     const withId = response => {
       const headers = new Headers(response.headers);
       headers.set('X-Request-Id', rid);
-      return new Response(response.body, {status: response.status, headers});
+      return new Response(isHead ? null : response.body, {status: response.status, headers});
     };
     const fail = (status, error) => {
       metrics.inc('relay_auth_failures_total', {route});
@@ -174,7 +175,7 @@ export default {
     let status = 200;
 
     try {
-      const response = await handle({request, env, pathname, rid, tenants, mode, route, fail});
+      const response = await handle({request: isHead ? new Request(request, {method: 'GET'}) : request, env, pathname, rid, tenants, mode, route, fail});
       status = response.status;
       return withId(response);
     } catch (error) {
