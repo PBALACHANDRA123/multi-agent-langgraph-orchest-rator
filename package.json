@@ -23,7 +23,7 @@
     "@langchain/langgraph": "1.7.8"
   },
   "devDependencies": {
-    "@playwright/test": "^1.58.2",
+    "@playwright/test": "^1.66.0",
     "esbuild": "0.28.2"
   },
   "engines": {
