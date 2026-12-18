@@ -98,10 +98,13 @@ test("project consoles, catalog and saved results stay public-safe and per-user"
     }), env);
     assert.equal(unknown.status, 404);
 
-    const noModel = await worker.fetch(new Request(`${ORIGIN}/api/projects/pcdoctor/run`, {
+    const pcdoctor = await worker.fetch(new Request(`${ORIGIN}/api/projects/pcdoctor/run`, {
       method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(catalog.pcdoctor.sample)
     }), env);
-    assert.equal(noModel.status, 503);
+    assert.equal(pcdoctor.status, 200);
+    const score = await pcdoctor.json();
+    assert.equal(score.synthetic_baseline, true);
+    assert.equal(typeof score.decision_score, "number");
 
     const session = await worker.fetch(new Request(`${ORIGIN}/api/session`), env);
     assert.deepEqual(await session.json(), {signedIn: false});
