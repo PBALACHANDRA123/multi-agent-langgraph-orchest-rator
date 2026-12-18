@@ -13,9 +13,17 @@ async function startServer(env = {}) {
   const dir = mkdtempSync(join(tmpdir(), "relay-"));
   const db = join(dir, "runs.sqlite3");
   const prev = {...process.env};
-  Object.assign(process.env, {HOST:"127.0.0.1", PORT:"0", APP_DB:db, RATE_LIMIT:"1000", RATE_WINDOW_MS:"60000"}, env);
+  Object.assign(process.env, {HOST:"127.0.0.1", PORT:"0", APP_DB:db, RATE_LIMIT:"1000", RATE_WINDOW_MS:"60000", AUTO_MIGRATE:"1"}, env);
   const {createServer} = await import(`./server.mjs?test=${Date.now()}-${Math.random()}`);
-  const server = createServer();
+  let server;
+  try {
+    server = createServer();
+  } catch (error) {
+    for (const k of Object.keys(process.env)) if (!(k in prev)) delete process.env[k];
+    Object.assign(process.env, prev);
+    rmSync(dir, {recursive:true, force:true});
+    throw error;
+  }
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const port = server.address().port;
@@ -121,13 +129,13 @@ test("retains only latest 100 runs", async () => {
 });
 
 test("API key auth protects /api/run when configured", async () => {
-  const s = await startServer({API_KEY:"secret"});
+  const s = await startServer({API_KEY:"integration-test-key-0123456789"});
   try {
     const noAuth = await fetch(s.base + "/api/run", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(sample)});
     assert.equal(noAuth.status, 401);
     const badAuth = await fetch(s.base + "/api/run", {method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer wrong"}, body:JSON.stringify(sample)});
     assert.equal(badAuth.status, 401);
-    const ok = await fetch(s.base + "/api/run", {method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer secret"}, body:JSON.stringify(sample)});
+    const ok = await fetch(s.base + "/api/run", {method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer integration-test-key-0123456789"}, body:JSON.stringify(sample)});
     assert.equal(ok.status, 200);
   } finally { await s.close(); }
 });
@@ -192,10 +200,18 @@ test("public deployment mode requires API key", async () => {
   const dir = mkdtempSync(join(tmpdir(), "relay-"));
   const db = join(dir, "runs.sqlite3");
   const prev = {...process.env};
-  Object.assign(process.env, {HOST:"127.0.0.1", PORT:"0", APP_DB:db, RATE_LIMIT:"1000", RATE_WINDOW_MS:"60000", PUBLIC_MODE:"true"});
+  Object.assign(process.env, {HOST:"127.0.0.1", PORT:"0", APP_DB:db, RATE_LIMIT:"1000", RATE_WINDOW_MS:"60000", PUBLIC_MODE:"true", AUTO_MIGRATE:"1"});
   delete process.env.API_KEY;
   const {createServer} = await import(`./server.mjs?test=${Date.now()}-${Math.random()}`);
-  const server = createServer();
+  let server;
+  try {
+    server = createServer();
+  } catch (error) {
+    for (const k of Object.keys(process.env)) if (!(k in prev)) delete process.env[k];
+    Object.assign(process.env, prev);
+    rmSync(dir, {recursive:true, force:true});
+    throw error;
+  }
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const base = `http://127.0.0.1:${server.address().port}`;
